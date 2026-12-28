@@ -67,23 +67,32 @@ export function makeGlow(o = {}) { // 白のマスだけ持ち主の色で光る
 const loader = new GLTFLoader();
 // 大きさと中身のしるしが、data.js の一覧（FILES）と同じか。しるしを計算できない所（http で開いた別のPC）では、大きさだけ見る
 const okFile = async (b, w) => b.byteLength === w[0] && (!crypto.subtle || Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b), 0, 8), (x) => x.toString(16).padStart(2, '0')).join('') === w[1]);
-async function get(url, cache, all, onProgress) {
-  const P = cache === 'force-cache' && globalThis.pkPre, p = P && P[url]; if (p) delete P[url]; // 題名で使う物は、index.html が先に取りはじめている
-  const r = await (p || fetch(url, { cache })); if (!r.ok) throw new Error(`${url} ${r.status}`); if (!onProgress || !r.body) return r.arrayBuffer();
+async function bytes(r, all, onProgress) {
+  if (!r.ok) throw new Error(`${r.url} ${r.status}`); if (!onProgress || !r.body) return r.arrayBuffer();
   const rd = r.body.getReader(), a = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; onProgress(Math.min(1, n / all)); }
   const b = new Uint8Array(n); n = 0; for (const c of a) { b.set(c, n); n += c.length; } return b.buffer;
 }
-// おぼえている物が一覧と同じなら、GitHub に聞かずにそのまま使う（聞くと、変わっていない物も丸ごと送り直してくる事が多い）。
-// ちがう時（上げ直した後の古い物、途中で切れた物）だけ読み直す。読み直してもちがう時（一覧の方が古い）は、読み直した方を使う
-async function grab(url, onProgress) {
-  const w = FILES[url]; let b = null; if (!w) return get(url, 'no-cache', 4e6, onProgress);
-  try { b = await get(url, 'force-cache', w[0], onProgress); if (await okFile(b, w)) return b; } catch { /* 下で読み直す */ }
-  try { return await get(url, 'reload', w[0], onProgress); } catch (e) { if (b) return b; throw e; }
+// 3Dの形は、ゲーム専用の置き場所（この端末の中）にしまって、一覧と同じ間は、ネットから読まない。ブラウザが勝手におぼえている分だけだと、
+// iPad では、次に開いた時に残っていない事があり（1.0.2 の実機で、5個とも読み直した）、GitHub に聞くと、変わっていない物も丸ごと送り直してくる事が多い
+export const LD = { all: 0, box: 0, kept: 0, err: '' }; // 使った数、そのうち置き場所から出した数、新しくしまった数、しまえなかった理由（管理→試験 に出す）
+async function stow(url, b) {
+  try { const c = await caches.open('ponkotsu-3d'); await c.put(url, new Response(b)); LD.kept++; for (const q of await c.keys()) if (!FILES[q.url.split('/').pop()]) await c.delete(q); /* 使わなくなった物は消す */ } catch (e) { LD.err = (e && e.name) || 'エラー'; /* しまえない時も、ネットから読んで遊べる */ }
+}
+// 探す順：置き場所 → ブラウザがおぼえている物（無ければネット） → ネットから読み直す。中身がちがう物（上げ直す前の物、途中で切れた物）は使わずに、次を見る。
+// さいごまでちがう時（一覧の方が古い）と、読めない時は、いちばん後に読めた物を使う
+async function fetch3d(url, onProgress) {
+  const w = FILES[url], P = globalThis.pkPre || {}, pre = P[url], net = (cache) => fetch(url, { cache }); delete P[url]; if (!w) return bytes(await net('no-cache'), 4e6, onProgress);
+  let old = null, was = false, err = null; const use = (b, mine) => { LD.all++; if (mine) LD.box++; return b; };
+  for (const go of [() => pre || (globalThis.pkBox && globalThis.pkBox(url)), () => net('force-cache'), () => net('reload')]) try { // pre＝題名で使う物は、index.html が先に出しはじめている
+    const r = await go(); if (!r) continue; const mine = r instanceof ArrayBuffer, b = mine ? r : await bytes(r, w[0], onProgress); /* 置き場所の物は、中身（ArrayBuffer）で来る */ if (!(await okFile(b, w))) { old = b; was = mine; continue; }
+    if (!mine) stow(url, b); else if (onProgress) onProgress(1); return use(b, mine);
+  } catch (e) { err = e; }
+  if (old) return use(old, was); throw err;
 }
 export const nameOf = (o) => (o.userData && o.userData.name) || o.name;
 export async function loadGlb(url, onPart, onProgress) {
-  const g = await loader.parseAsync(await grab(url, onProgress), '');
+  const g = await loader.parseAsync(await fetch3d(url, onProgress), '');
   let tex = null;
   g.scene.traverse((o) => { if (o.isMesh && o.material.map) tex = tex || o.material.map; });
   if (tex && !G.atlas) {

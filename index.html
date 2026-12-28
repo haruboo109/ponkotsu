@@ -143,7 +143,7 @@ table.st{border-collapse:collapse;width:100%}table.st td{padding:calc(3*var(--u)
 <div id="load"><div class="logo"><span>ポ</span><span>ン</span><span>コ</span><span>ツ</span><span>天</span><span>下</span><span>一</span></div><div class="bar"><i id="lbar"></i></div><div id="ltx">読みこみ中…</div></div>
 <div id="rot"><svg width="120" height="120" viewBox="0 0 120 120"><rect x="38" y="14" width="44" height="72" rx="8" fill="none" stroke="#fff" stroke-width="6"/><path d="M22 74a42 42 0 0 0 66 26M88 100l4-16M88 100l-16-2" fill="none" stroke="#ffcf33" stroke-width="7" stroke-linecap="round"/></svg>横向きにしてね</div>
 <script>
-// 読みこめなかった時と、新しい版が出た時に、文字のファイルを取り直して開き直す（ホーム画面から開くと、ページを読み直すボタンが無いため）。3Dの形は、使う時に view.js の grab が、変わった物だけ取り直す
+// 読みこめなかった時と、新しい版が出た時に、文字のファイルを取り直して開き直す（ホーム画面から開くと、ページを読み直すボタンが無いため）。3Dの形は、使う時に view.js の fetch3d が、変わった物だけ取り直す
 (function () {
   var F = 'index.html config.js data.js sim.js net.js view.js game.js cloud.js audio.js isle.js'.split(' '), n = 0, t = document.getElementById('ltx');
   window.pkFresh = function () { document.getElementById('load').classList.remove('hide'); t.textContent = '新しく読みこんでいます…'; return Promise.all(F.map(function (f) { return fetch(f, { cache: 'no-cache' }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })).then(function () { location.reload(); }); };
@@ -151,8 +151,13 @@ table.st{border-collapse:collapse;width:100%}table.st td{padding:calc(3*var(--u)
   addEventListener('error', function () { if (!window.PK) window.pkFail(); });
   // 古い Safari（iPadOS 16.4 より前）では動かないので、理由と直し方を出す
   var S = window.HTMLScriptElement; if (!(S && S.supports && S.supports('importmap') && window.CompressionStream && window.WebGL2RenderingContext)) { n = 1; t.innerHTML = '<div style="text-align:center">この端末では 動きません。<br>Safari が 古いか、3Dの表示が 使えないためです。<br>iPad は「設定」→「一般」→「ソフトウェアアップデート」で<br>iPadOS 16.4 より 新しくしてね。</div>'; }
-  // 題名で使う3Dの形も、文字のファイルを待たずに取りはじめる（中身が正しいかは、使う時に見くらべる）
-  if (!n) { window.pkPre = {}; ['parts.glb', 'area1.glb'].forEach(function (f) { (window.pkPre[f] = fetch(f, { cache: 'force-cache' })).catch(function () {}); }); }
+  // 3Dの形を、ゲーム専用の置き場所（この端末の中。しまうのは view.js）から出す。無い時と、2秒で読み終わらない時は、何も渡さない（ネットから読む）
+  window.pkBox = function (f) { return new Promise(function (ok) {
+    var t = setTimeout(function () { window.pkWhy = '答えが来ない'; ok(); }, 2000), end = function (b) { clearTimeout(t); ok(b); };
+    Promise.resolve().then(function () { return caches.open('ponkotsu-3d'); }).then(function (c) { return c.match(f); }).then(function (r) { return r && r.arrayBuffer(); }).then(end, function (e) { window.pkWhy = (e && e.name) || 'エラー'; end(); });
+  }); };
+  // 題名で使う3Dの形は、文字のファイルを待たずに出しはじめる。置き場所に無ければ、ネットから取る（中身が正しいかは、使う時に見くらべる）
+  if (!n) { window.pkPre = {}; ['parts.glb', 'area1.glb'].forEach(function (f) { (window.pkPre[f] = window.pkBox(f).then(function (r) { return r || fetch(f, { cache: 'force-cache' }); })).catch(function () {}); }); }
 })();
 </script>
 <script type="module" src="game.js" onerror="pkFail()"></script>

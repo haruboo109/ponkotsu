@@ -10,7 +10,7 @@ import { makeMatch, initState, step, E, H, BTN, FA, ent, MAXP, MAXM, MAXB, OB, B
 import { RoomHost, RoomGuest, HELP_CONNECT, STUN } from './net.js';
 import { TURN } from './config.js';
 import { audio } from './audio.js';
-import { $, $$, el, esc, clamp, num, pick, now, UI, HUD, FXL, TOP, uPx, store, on, screen, toast, ask, loading, need, needAll, loaded, Game, setScene, In, padOn, sample, popText, say, cutin, icon, setT, Pad, Fight, Builder, partCard, partInfo, cleanParts, settings, title, cpuWho, result, mkPl, drawPl, Q, Lab, labText, buddySet, randRobo, CPU_NAMES, LV_T, MODE_T, newVer, copy } from './game.js';
+import { $, $$, el, esc, clamp, num, pick, now, UI, HUD, FXL, TOP, uPx, store, on, screen, toast, ask, loading, need, needAll, loaded, took, Game, setScene, In, padOn, sample, popText, say, cutin, icon, setT, Pad, Fight, Builder, partCard, partInfo, cleanParts, settings, title, cpuWho, result, mkPl, drawPl, Q, Lab, labText, buddySet, randRobo, CPU_NAMES, LV_T, MODE_T, newVer, copy } from './game.js';
 
 const TAU = Math.PI * 2, RAD = Math.PI / 180, DT = 1 / 60, S6 = [0, 1, 2, 3, 4, 5], mix = (a, b, t) => a + (b - a) * t, ease = (t) => t * t * (3 - 2 * t), rand = (a, b) => a + Math.random() * (b - a), hyp = Math.hypot;
 const play = (w, sec, go = () => {}) => new Promise((ok) => w.play(sec, go, ok)); // sec秒の動き。場面が変わったら、続きは動かない
@@ -939,8 +939,9 @@ on('opt', async (k, b) => { try { const v = !C.me.set[k]; await L.setOpt(k, v); 
 // ---------- 管理者の画面 ----------
 const AD = { tab: 'rep', c: 'all', run: false };
 on('madm', (t) => { if (!C.admin) return; if (t) AD.tab = t; adm().catch(fail); });
-// この端末の読みこみ：開いてから題名の画面までの時間と、おぼえている物を使わずに、ネットから読んだ3Dの数（transferSize は、おぼえている物を使うと0になる）
-const tookText = () => { const g = performance.getEntriesByType('resource').filter((e) => e.name.endsWith('.glb')), n = g.filter((e) => e.transferSize > 0); return `この端末の読みこみ：開いてから題名の画面まで ${(Game.took / 1000).toFixed(1)}秒。ネットから読んだ3Dは ${g.some((e) => e.transferSize === undefined) ? '数えられません' : n.length ? `${n.length}個（${(n.reduce((a, e) => a + e.transferSize, 0) / 1e6).toFixed(1)}MB）` : 'なし（おぼえている物を使いました）'}。`; };
+// この端末の読みこみ：開いてから題名の画面までの時間と、3Dの形をどこから出したか。前に開いた時の分も並べる
+const took1 = (t, r) => `${t}：題名の画面まで ${r.s.toFixed(1)}秒。3Dは、しまってある物 ${r.box ? r.box + '個' : 'なし'}${r.mem ? `、ブラウザが おぼえていた物 ${r.mem}個` : ''}、ネットから ${r.net ? `${r.net}個（${r.mb.toFixed(1)}MB）` : 'なし'}。ネットから読んだ量は、ぜんぶで ${r.all.toFixed(1)}MB。${r.kept ? `${r.kept}個を、この端末に しまいました。` : ''}${r.err ? `置き場所が 使えませんでした（${esc(r.err)}）。` : ''}`;
+const tookText = () => took1('この端末の読みこみ', took()) + (Game.prev && Game.prev.s ? '<br>' + took1('前に開いた時', Game.prev) : '');
 async function adm() {
   const tab = AD.tab, show = (h) => { if (!isle() || AD.tab !== tab) return; sheet('管理', `<div class="tabs">${[['rep', '通報'], ['say', '発言'], ['mut', '止めた人'], ['test', '試験']].map(([k, n]) => `<button class="tab ${tab === k ? 'on' : ''}" data-do="madm:${k}">${n}</button>`).join('')}</div><div class="list scrl grow" id="sgrid" style="margin-top:calc(10*var(--u))">${h}</div>`, { w: 1080 }); }, b = (a, t, c = '') => `<button class="b nob ${c}" style="padding:0 calc(12*var(--u));font-size:calc(17*var(--u))" data-do="adm:${a}">${t}</button>`; if (tab !== 'test') show(wait0('読んでいます…'));
   if (tab === 'rep') show((await L.A.reports()).map((r) => `<div class="li"><div class="grow"><b>${esc(r.n)}</b>　<span class="tag">${esc(r.w)}</span><div>${r.m ? `「${esc(r.m)}」` : '<span class="xs">発言はついていません</span>'}</div><div class="xs">${ago(r.t)}</div></div>${b('p:' + r.v, '見る')}${b(`m:${r.v}:${esc(r.n)}`, '発言を止める', 'y')}${b(`b:${r.v}:${esc(r.n)}`, '島から出す', 'rd')}${b('d:' + r.id, '確認ずみ', 'gr')}</div>`).join('') || wait0('通報はありません。'));
