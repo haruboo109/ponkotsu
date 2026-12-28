@@ -4,7 +4,7 @@
 // ============================================================
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { PARTS, TYPES, B, RARITY, TACKLE, AREAS, FOES, BOSS, isBoss, openAreas } from './data.js';
+import { PARTS, TYPES, B, RARITY, TACKLE, AREAS, FOES, BOSS, FILES, isBoss, openAreas } from './data.js';
 import { E, H, ES, OE, OI, OB, OF, IS, BS, BK, MAXB, MAXP, ME, TURN, SIN, COS, angDiff, angOf, floorAt, nextFloor, fightFrame, HOW, ent, MAXM, FA, BA, dashUp, groupOf, ringR } from './sim.js';
 
 export { THREE };
@@ -65,12 +65,21 @@ export function makeGlow(o = {}) { // 白のマスだけ持ち主の色で光る
 
 // ---------- モデルの読み込み ----------
 const loader = new GLTFLoader();
-// no-cache＝「変わっていないか」を毎回聞く。ゲームを上げ直した直後に、おぼえている古い形と まざらないように
-async function grab(url, onProgress) {
-  const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${url} ${r.status}`); if (!onProgress || !r.body) return r.arrayBuffer();
-  const all = (+r.headers.get('Content-Length') || 4e6) * (r.headers.get('Content-Encoding') ? 2 : 1), rd = r.body.getReader(), a = []; let n = 0; // GitHub は、ほぼ半分に縮めて送ってくる
+// 大きさと中身のしるしが、data.js の一覧（FILES）と同じか。しるしを計算できない所（http で開いた別のPC）では、大きさだけ見る
+const okFile = async (b, w) => b.byteLength === w[0] && (!crypto.subtle || Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', b), 0, 8), (x) => x.toString(16).padStart(2, '0')).join('') === w[1]);
+async function get(url, cache, all, onProgress) {
+  const P = cache === 'force-cache' && globalThis.pkPre, p = P && P[url]; if (p) delete P[url]; // 題名で使う物は、index.html が先に取りはじめている
+  const r = await (p || fetch(url, { cache })); if (!r.ok) throw new Error(`${url} ${r.status}`); if (!onProgress || !r.body) return r.arrayBuffer();
+  const rd = r.body.getReader(), a = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; onProgress(Math.min(1, n / all)); }
   const b = new Uint8Array(n); n = 0; for (const c of a) { b.set(c, n); n += c.length; } return b.buffer;
+}
+// おぼえている物が一覧と同じなら、GitHub に聞かずにそのまま使う（聞くと、変わっていない物も丸ごと送り直してくる事が多い）。
+// ちがう時（上げ直した後の古い物、途中で切れた物）だけ読み直す。読み直してもちがう時（一覧の方が古い）は、読み直した方を使う
+async function grab(url, onProgress) {
+  const w = FILES[url]; let b = null; if (!w) return get(url, 'no-cache', 4e6, onProgress);
+  try { b = await get(url, 'force-cache', w[0], onProgress); if (await okFile(b, w)) return b; } catch { /* 下で読み直す */ }
+  try { return await get(url, 'reload', w[0], onProgress); } catch (e) { if (b) return b; throw e; }
 }
 export const nameOf = (o) => (o.userData && o.userData.name) || o.name;
 export async function loadGlb(url, onPart, onProgress) {

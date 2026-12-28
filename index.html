@@ -121,7 +121,21 @@ input[type=text],input[type=password],textarea{width:100%;min-height:calc(64*var
 .mgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:calc(14*var(--u));margin-top:calc(18*var(--u))}
 table.st{border-collapse:collapse;width:100%}table.st td{padding:calc(3*var(--u)) calc(6*var(--u));font-size:calc(16*var(--u))}table.st td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 </style>
-<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<!-- three.module.min.js は、縮めていない three.core.js を読みに行くので、縮めた方に付けかえる（中身は同じ） -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.js":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<!-- 題名までに使うファイルを、game.js の中で見つかる順番を待たずに、いっぺんに取りはじめる（使われる順に並べる）。
+     modulepreload は使わない：Safari では、1回読みそこなうと、開き直しても失敗したままになる物がある（WebKit の不具合 270357、193533） -->
+<script type="module" src="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.core.min.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/BufferGeometryUtils.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/utils/SkeletonUtils.js"></script>
+<script type="module" src="https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/loaders/GLTFLoader.js"></script>
+<script type="module" src="data.js"></script>
+<script type="module" src="sim.js"></script>
+<script type="module" src="view.js"></script>
+<script type="module" src="net.js"></script>
+<script type="module" src="config.js"></script>
+<script type="module" src="audio.js"></script>
 </head>
 <body>
 <canvas id="c"></canvas>
@@ -129,14 +143,16 @@ table.st{border-collapse:collapse;width:100%}table.st td{padding:calc(3*var(--u)
 <div id="load"><div class="logo"><span>ポ</span><span>ン</span><span>コ</span><span>ツ</span><span>天</span><span>下</span><span>一</span></div><div class="bar"><i id="lbar"></i></div><div id="ltx">読みこみ中…</div></div>
 <div id="rot"><svg width="120" height="120" viewBox="0 0 120 120"><rect x="38" y="14" width="44" height="72" rx="8" fill="none" stroke="#fff" stroke-width="6"/><path d="M22 74a42 42 0 0 0 66 26M88 100l4-16M88 100l-16-2" fill="none" stroke="#ffcf33" stroke-width="7" stroke-linecap="round"/></svg>横向きにしてね</div>
 <script>
-// 読みこめなかった時と、新しい版が出た時に、変わったファイルだけ取り直して開き直す（ホーム画面から開くと、ページを読み直すボタンが無いため）
+// 読みこめなかった時と、新しい版が出た時に、文字のファイルを取り直して開き直す（ホーム画面から開くと、ページを読み直すボタンが無いため）。3Dの形は、使う時に view.js の grab が、変わった物だけ取り直す
 (function () {
-  var F = 'index.html config.js data.js sim.js net.js view.js game.js cloud.js audio.js isle.js parts.glb foes.glb plaza.glb area1.glb area2.glb'.split(' '), n = 0, t = document.getElementById('ltx');
+  var F = 'index.html config.js data.js sim.js net.js view.js game.js cloud.js audio.js isle.js'.split(' '), n = 0, t = document.getElementById('ltx');
   window.pkFresh = function () { document.getElementById('load').classList.remove('hide'); t.textContent = '新しく読みこんでいます…'; return Promise.all(F.map(function (f) { return fetch(f, { cache: 'no-cache' }).then(function (r) { return r.arrayBuffer(); }).catch(function () {}); })).then(function () { location.reload(); }); };
   window.pkFail = function () { if (n++) return; document.getElementById('load').classList.remove('hide'); t.innerHTML = '<div style="text-align:center">読みこめませんでした。<br>電波のよい所で、もう一度ためしてね。<br><button class="b o" style="margin-top:18px;min-width:240px">もう一度</button></div>'; t.querySelector('button').onclick = window.pkFresh; };
   addEventListener('error', function () { if (!window.PK) window.pkFail(); });
   // 古い Safari（iPadOS 16.4 より前）では動かないので、理由と直し方を出す
   var S = window.HTMLScriptElement; if (!(S && S.supports && S.supports('importmap') && window.CompressionStream && window.WebGL2RenderingContext)) { n = 1; t.innerHTML = '<div style="text-align:center">この端末では 動きません。<br>Safari が 古いか、3Dの表示が 使えないためです。<br>iPad は「設定」→「一般」→「ソフトウェアアップデート」で<br>iPadOS 16.4 より 新しくしてね。</div>'; }
+  // 題名で使う3Dの形も、文字のファイルを待たずに取りはじめる（中身が正しいかは、使う時に見くらべる）
+  if (!n) { window.pkPre = {}; ['parts.glb', 'area1.glb'].forEach(function (f) { (window.pkPre[f] = fetch(f, { cache: 'force-cache' })).catch(function () {}); }); }
 })();
 </script>
 <script type="module" src="game.js" onerror="pkFail()"></script>
