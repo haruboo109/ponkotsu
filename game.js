@@ -242,10 +242,11 @@ export class Demo extends Fight {
 const LABO = Q.has('test') || !(FIREBASE && FIREBASE.apiKey); // 「2台でつなぐ試験」は、島の準備ができたら隠す（管理者は、島の「管理」から開ける）
 const loadedStage = () => { const a = [0, 1, 2].filter((s) => loaded[V.stageFile(s)] && loaded[V.stageFile(s)].ok); return a.length ? pick(a) : 0; };
 const LOGO = '<div class="logo"><span>ポ</span><span>ン</span><span>コ</span><span>ツ</span><span>天</span><span>下</span><span>一</span></div>';
-// 新しい版が出ていないか（1分に1回まで。変わっていなければ、ほとんど通信しない）
-let verT = -1e9; export async function newVer(force) {
-  if (!force && now() - verT < 60000) return false; verT = now(); let v = ''; try { v = (/VERSION = '([^']+)'/.exec(await (await fetch('data.js', { cache: 'no-cache' })).text()) || [])[1]; } catch { /* 外とつながらない場所でも遊べる */ } if (!v || v === D.VERSION) return false;
-  const i = await ask('新しい版が 出ています', `<p class="c">新しくしてから 遊ぼう。<br>持ち物は そのまま のこります。</p><p class="c sm" style="margin-top:8px">いま ${esc(D.VERSION)} → 新しい版 ${esc(v)}</p>`, ['新しくする', ['あとで', '']]); if (i === 0) window.pkFresh(); return true;
+// 新しい版が出ていないか（1分に1回まで）。no-store＝おぼえずに読む（data.js だけ おぼえ直すと、ほかの古いファイルより長くのこって まざるため）
+let verT = -1e9, verOn = false; const verGet = async () => { verT = now(); try { const v = (/VERSION = '([^']+)'/.exec(await (await fetch('data.js', { cache: 'no-store', signal: AbortSignal.timeout(6000) })).text()) || [])[1]; return v && v !== D.VERSION ? v : ''; } catch { return ''; /* 外とつながらない場所でも遊べる */ } };
+export async function newVer(force) { if (!force && now() - verT < 60000) return false; const v = await verGet(); if (v) await verAsk(v, 'あとで'); return !!v; }
+async function verAsk(v, no) {
+  if (verOn) return; verOn = true; const i = await ask('新しい版が 出ています', `<p class="c">新しくしてから 遊ぼう。<br>持ち物は そのまま のこります。</p><p class="c sm" style="margin-top:8px">いま ${esc(D.VERSION)} → 新しい版 ${esc(v)}</p>`, ['新しくする', [no, '']]); verOn = false; if (i === 0) window.pkFresh();
 }
 export async function title() {
   await needAll([V.stageFile(0)]); if (!(Game.scene instanceof Demo)) setScene(new Demo()); audio.bgm('plaza');
@@ -394,10 +395,12 @@ const labStats = () => { if (Lab.f && meter) setT(meter, labText(Lab.f)); };
 // ============================================================
 //  はじまり
 // ============================================================
-on('login', async () => { try { loading('島への船をよんでいます…', 0.1); const m = await import('./isle.js'); loading(null); await m.login(); } catch (e) { console.error(e); loading(null); ask('島へ行けませんでした', '<p class="c">電波のよい所で、もう一度ためしてください。</p>', ['開き直す', ['とじる', '']]).then((i) => { if (i === 0) window.pkFresh(); }); } });
+// 島のファイルは、サーバーの物とそろえてから読む（上げ直した直後に、おぼえている古い物と まざらないように）。新しい版が出ていたら、先に新しくしてもらう
+let isleIn = false; const fresh = async (f) => (await fetch(f, { cache: 'no-cache' })).arrayBuffer();
+on('login', async () => { try { loading('島への船をよんでいます…', 0.1); const [v] = await Promise.all([verGet(), ...(isleIn ? [] : ['isle.js', 'cloud.js'].map(fresh))]); if (v) { loading(null); await verAsk(v, 'とじる'); return; } const m = await import('./isle.js'); isleIn = true; loading(null); await m.login(); } catch (e) { console.error(e); loading(null); ask('島へ行けませんでした', '<p class="c">電波のよい所で、もう一度ためしてください。</p>', ['開き直す', ['とじる', '']]).then((i) => { if (i === 0) window.pkFresh(); }); } });
 export async function boot() {
   readU(); audio.vol(opt.bgm, opt.se); try {
-    loading('ロボのパーツを集めています…', 0.05); V.boot(CV); let lostT = 0; V.R.onLost = (v) => { clearTimeout(lostT); if (!v) { loading(null); return; } loading('画面を 直しています…', 0.6); lostT = setTimeout(() => { loading(null); ask('画面が 止まりました', '<p class="c">もう一度 開くと 直ります。<br>持ち物は のこっています。</p>', ['開き直す']).then(() => location.reload()); }, 6000); }; await V.loadGlb('parts.glb', null, (e) => { if (e.total) loading('ロボのパーツを集めています…', 0.05 + (0.6 * e.loaded) / e.total); }); loaded.parts = Promise.resolve(); loaded.parts.ok = true; loading('みがいています…', 0.7); await V.makeIcons(); loading('舞台を組み立てています…', 0.8); await need(V.stageFile(0)); loaded[V.stageFile(0)].ok = true; requestAnimationFrame((t) => { Game.last = t; requestAnimationFrame(loop); }); await title(); loading(null);
+    loading('ロボのパーツを集めています…', 0.05); V.boot(CV); let lostT = 0; V.R.onLost = (v) => { clearTimeout(lostT); if (!v) { loading(null); return; } loading('画面を 直しています…', 0.6); lostT = setTimeout(() => { loading(null); ask('画面が 止まりました', '<p class="c">もう一度 開くと 直ります。<br>持ち物は のこっています。</p>', ['開き直す']).then(() => location.reload()); }, 6000); }; await V.loadGlb('parts.glb', null, (k) => loading('ロボのパーツを集めています…', 0.05 + 0.6 * k)); loaded.parts = Promise.resolve(); loaded.parts.ok = true; loading('みがいています…', 0.7); await V.makeIcons(); loading('舞台を組み立てています…', 0.8); await need(V.stageFile(0)); loaded[V.stageFile(0)].ok = true; requestAnimationFrame((t) => { Game.last = t; requestAnimationFrame(loop); }); await title(); loading(null);
   } catch (e) { console.error(e); window.pkFail(); throw e; }
 }
 export { $, $$, el, clamp, wait, num, pick, now, UI, HUD, FXL, TOP, store, opt, uPx, loading, needAll, loaded, icon, setT, setC, setV, partCls, bodyHtml, cutin, randRobo, cpuWho, CPU_NAMES, LV_T, MODE_T, HOW_T, Q };

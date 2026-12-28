@@ -65,9 +65,16 @@ export function makeGlow(o = {}) { // 白のマスだけ持ち主の色で光る
 
 // ---------- モデルの読み込み ----------
 const loader = new GLTFLoader();
+// no-cache＝「変わっていないか」を毎回聞く。ゲームを上げ直した直後に、おぼえている古い形と まざらないように
+async function grab(url, onProgress) {
+  const r = await fetch(url, { cache: 'no-cache' }); if (!r.ok) throw new Error(`${url} ${r.status}`); if (!onProgress || !r.body) return r.arrayBuffer();
+  const all = (+r.headers.get('Content-Length') || 4e6) * (r.headers.get('Content-Encoding') ? 2 : 1), rd = r.body.getReader(), a = []; let n = 0; // GitHub は、ほぼ半分に縮めて送ってくる
+  for (;;) { const { done, value } = await rd.read(); if (done) break; a.push(value); n += value.length; onProgress(Math.min(1, n / all)); }
+  const b = new Uint8Array(n); n = 0; for (const c of a) { b.set(c, n); n += c.length; } return b.buffer;
+}
 export const nameOf = (o) => (o.userData && o.userData.name) || o.name;
 export async function loadGlb(url, onPart, onProgress) {
-  const g = await loader.loadAsync(url, onProgress);
+  const g = await loader.parseAsync(await grab(url, onProgress), '');
   let tex = null;
   g.scene.traverse((o) => { if (o.isMesh && o.material.map) tex = tex || o.material.map; });
   if (tex && !G.atlas) {
