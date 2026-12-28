@@ -75,9 +75,12 @@ async function bytes(r, all, onProgress) {
 }
 // 3Dの形は、ゲーム専用の置き場所（この端末の中）にしまって、一覧と同じ間は、ネットから読まない。ブラウザが勝手におぼえている分だけだと、
 // iPad では、次に開いた時に残っていない事があり（1.0.2 の実機で、5個とも読み直した）、GitHub に聞くと、変わっていない物も丸ごと送り直してくる事が多い
-export const LD = { all: 0, box: 0, kept: 0, err: '' }; // 使った数、そのうち置き場所から出した数、新しくしまった数、しまえなかった理由（管理→試験 に出す）
+export const LD = { all: 0, box: 0, kept: 0, was: 0, err: '' }; // 使った数、そのうち置き場所から出した数、新しくしまった数、しまってあったのに使えなくて入れかえた数、しまえなかった理由（管理→試験 に出す）
 async function stow(url, b) {
-  try { const c = await caches.open('ponkotsu-3d'); await c.put(url, new Response(b)); LD.kept++; for (const q of await c.keys()) if (!FILES[q.url.split('/').pop()]) await c.delete(q); /* 使わなくなった物は消す */ } catch (e) { LD.err = (e && e.name) || 'エラー'; /* しまえない時も、ネットから読んで遊べる */ }
+  try {
+    await globalThis.pkDb('readwrite', (s) => { const q = s.getAllKeys(); q.onsuccess = () => { for (const k of q.result) if (k === url) LD.was++; else if (!FILES[k]) s.delete(k); /* 使わなくなった物は消す */ }; s.put(b, url); }); LD.kept++;
+    Promise.resolve().then(() => caches.delete('ponkotsu-3d')).catch(() => {}); // 1.0.3 の置き場所は、もう使わない
+  } catch (e) { LD.err = (e && e.name) || 'エラー'; /* しまえない時も、ネットから読んで遊べる */ }
 }
 // 探す順：置き場所 → ブラウザがおぼえている物（無ければネット） → ネットから読み直す。中身がちがう物（上げ直す前の物、途中で切れた物）は使わずに、次を見る。
 // さいごまでちがう時（一覧の方が古い）と、読めない時は、いちばん後に読めた物を使う
