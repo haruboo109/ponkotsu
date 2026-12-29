@@ -29,7 +29,7 @@ export function packState(G, S, dv, off) {
   for (let j = 0; j < MAXB; j++) {
     const b = OB + j * BS; if (!S[b]) continue; c++;
     w8(j); w8(S[b]); w8(S[b + 1]); w8(S[b + 2]); wi(S[b + 3] * 1024); wi(S[b + 4] * 1024); wi(S[b + 5] * 1024); wi(S[b + 6] * 256); wi(S[b + 7] * 256);
-    w8(S[b + 8]); w16(R(S[b + 9] * 10)); w8(R(S[b + 10] * 10)); w8(R(S[b + 11] * 100)); w24(S[b + 12]); w8(S[b + 13]); w8(S[b + 14]); wi(S[b + 15] * 256); w8(S[b + 16] + 1); w8(S[b + 17]);
+    w8(S[b + 8]); w16(R(S[b + 9] * 10)); w8(R(S[b + 10] * 10)); w16(R(S[b + 11] * 100)); w24(S[b + 12]); w8(S[b + 13]); w8(S[b + 14]); wi(S[b + 15] * 256); w8(S[b + 16] + 1); w8(S[b + 17]);
   }
   V.setUint8(at, c);
   // 柵：全部残っている / 全部ない / それ以外
@@ -42,7 +42,7 @@ function packRobot(S, e) {
   const live = S[e + E.LIVE], kn = S[e + E.KX] !== 0 || S[e + E.KZ] !== 0, air = S[e + E.Y] !== 0 || S[e + E.VY] !== 0, act = S[e + E.ACT] !== 0;
   let cd = 0; for (let s = 0; s < 6; s++) if (S[e + E.CD + s]) cd |= 1 << s;
   const st = S[e + E.STUN] || S[e + E.INV] || S[e + E.SLOW] || S[e + E.LAND] || S[e + E.GRD] || S[e + E.CWT] || S[e + E.BUF] || S[e + E.BUFT] || S[e + E.D0] || S[e + E.D1];
-  const sp = S[e + E.MWT] || S[e + E.MWB] || S[e + E.ALM] || S[e + E.DCT] || S[e + E.DCH] !== 9 || S[e + E.RJ] !== 1 || S[e + E.D2] || S[e + E.D3];
+  const sp = S[e + E.MWT] || S[e + E.MWB] || S[e + E.ALM] || S[e + E.DCT] || S[e + E.DCH] !== 9 || S[e + E.RJ] !== 1 || S[e + E.D2] || S[e + E.D3] || S[e + E.D4] || S[e + E.D5] || S[e + E.D6];
   const sc = S[e + E.BRK] || S[e + E.DEALT] || S[e + E.LAST] >= 0 || S[e + E.KILL] >= 0 || !live;
   w8((live ? 1 : 0) | (kn ? 2 : 0) | (air ? 4 : 0) | (act ? 8 : 0) | (cd ? 16 : 0) | (st ? 32 : 0) | (sp ? 64 : 0) | (sc ? 128 : 0));
   wi(S[e + E.X] * 1024); wi(S[e + E.Z] * 1024); wi(S[e + E.VX] * 256); wi(S[e + E.VZ] * 256); w16(S[e + E.DIR]);
@@ -55,7 +55,7 @@ function packRobot(S, e) {
   w24(S[e + E.HM]); w8(R(S[e + E.ABO] * 100));
   if (cd) { w8(cd); for (let s = 0; s < 6; s++) if (cd & (1 << s)) w16(S[e + E.CD + s]); }
   if (st) { w8(S[e + E.STUN]); w8(S[e + E.INV]); w8(S[e + E.SLOW]); w8(S[e + E.LAND]); w8(S[e + E.GRD]); w8(S[e + E.CWT]); w8(S[e + E.BUF] | (S[e + E.BUFT] << 4)); w8(S[e + E.D0]); wi(S[e + E.D1]); }
-  if (sp) { w16(S[e + E.MWT]); w8(S[e + E.MWB]); w16(S[e + E.ALM]); w8(S[e + E.DCT]); w8(S[e + E.DCH]); w8(S[e + E.RJ]); w8(S[e + E.D2]); w8(S[e + E.D3]); }
+  if (sp) { w16(S[e + E.MWT]); w8(S[e + E.MWB]); w16(S[e + E.ALM]); w8(S[e + E.DCT]); w8(S[e + E.DCH]); w8(S[e + E.RJ]); w8(S[e + E.D2]); w8(S[e + E.D3]); w8(S[e + E.D4] | (S[e + E.D6] ? 8 : 0)); w8(S[e + E.D5]); }
   if (sc) { w8(S[e + E.BRK]); w16(S[e + E.DEALT]); w8(S[e + E.LAST] + 1); w8(S[e + E.KILL] + 1); w16(S[e + E.OUTF]); w8(S[e + E.HOW]); }
 }
 const MOBF = []; // 敵の細かい項目（ES の後ろの方）
@@ -81,7 +81,7 @@ export function unpackState(G, S, dv, off) {
   for (let q = 0; q < c; q++) {
     const b = OB + r8() * BS;
     S[b] = r8(); S[b + 1] = r8(); S[b + 2] = r8(); S[b + 3] = ri() / 1024; S[b + 4] = ri() / 1024; S[b + 5] = ri() / 1024; S[b + 6] = ri() / 256; S[b + 7] = ri() / 256;
-    S[b + 8] = r8(); S[b + 9] = r16() / 10; S[b + 10] = r8() / 10; S[b + 11] = r8() / 100; S[b + 12] = r24(); S[b + 13] = r8(); S[b + 14] = r8(); S[b + 15] = ri() / 256; S[b + 16] = r8() - 1; S[b + 17] = r8();
+    S[b + 8] = r8(); S[b + 9] = r16() / 10; S[b + 10] = r8() / 10; S[b + 11] = r16() / 100; S[b + 12] = r24(); S[b + 13] = r8(); S[b + 14] = r8(); S[b + 15] = ri() / 256; S[b + 16] = r8() - 1; S[b + 17] = r8();
   }
   const fm = r8(); for (let k = 0; k < 24; k++) S[OF + k] = fm === 1 ? 200 : fm === 0 ? 0 : r8();
   if (G.mobs) { const m = r8(); for (let q = 0; q < m; q++) { const i = r8(); unpackMob(S, OE + (MAXP + i) * ES); } }
@@ -99,7 +99,7 @@ function unpackRobot(S, e) {
   S[e + E.HM] = r24(); S[e + E.ABO] = r8() / 100;
   if (fl & 16) { const cd = r8(); for (let s = 0; s < 6; s++) if (cd & (1 << s)) S[e + E.CD + s] = r16(); }
   if (fl & 32) { S[e + E.STUN] = r8(); S[e + E.INV] = r8(); S[e + E.SLOW] = r8(); S[e + E.LAND] = r8(); S[e + E.GRD] = r8(); S[e + E.CWT] = r8(); const b = r8(); S[e + E.BUF] = b & 15; S[e + E.BUFT] = b >> 4; S[e + E.D0] = r8(); S[e + E.D1] = ri(); }
-  if (fl & 64) { S[e + E.MWT] = r16(); S[e + E.MWB] = r8(); S[e + E.ALM] = r16(); S[e + E.DCT] = r8(); S[e + E.DCH] = r8(); S[e + E.RJ] = r8(); S[e + E.D2] = r8(); S[e + E.D3] = r8(); } else { S[e + E.DCH] = 9; S[e + E.RJ] = 1; }
+  if (fl & 64) { S[e + E.MWT] = r16(); S[e + E.MWB] = r8(); S[e + E.ALM] = r16(); S[e + E.DCT] = r8(); S[e + E.DCH] = r8(); S[e + E.RJ] = r8(); S[e + E.D2] = r8(); S[e + E.D3] = r8(); const b = r8(); S[e + E.D4] = b & 7; S[e + E.D6] = b >> 3; S[e + E.D5] = r8(); } else { S[e + E.DCH] = 9; S[e + E.RJ] = 1; }
   if (fl & 128) { S[e + E.BRK] = r8(); S[e + E.DEALT] = r16(); S[e + E.LAST] = r8() - 1; S[e + E.KILL] = r8() - 1; S[e + E.OUTF] = r16(); S[e + E.HOW] = r8(); } else { S[e + E.LAST] = -1; S[e + E.KILL] = -1; }
 }
 function unpackMob(S, e) {
