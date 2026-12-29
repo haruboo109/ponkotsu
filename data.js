@@ -5,9 +5,9 @@
 //  このファイルはブラウザの機能を使わない（Node.js でも読める）
 // ============================================================
 
-export const VERSION = '1.0.4';
+export const VERSION = '1.1.0';
 // 3Dのファイルの大きさと、中身のしるし。この端末にしまってある物がこれと同じなら、ネットから読まない（tests/glb.py が書く。手では直さない）
-export const FILES = { 'area1.glb': [1258800, '1e9340597ea0490c'], 'area2.glb': [1398384, '5dce6456cecb21bb'], 'foes.glb': [1260424, '2acc91879a856d95'], 'parts.glb': [4137856, 'c71501cc3587145e'], 'plaza.glb': [1890612, '6b65d0d8c65a2782'] };
+export const FILES = { 'area1.glb': [1258800, '1e9340597ea0490c'], 'area2.glb': [3114260, '94d0c50c483a45d1'], 'foes.glb': [1783000, '9dd222d51db48ad1'], 'parts.glb': [5073488, '3fc7b0aed6e94f6c'], 'plaza.glb': [1962128, '398e84d669200678'] };
 export const TPS = 60; // 対戦の計算は1秒60回
 
 // ---------- 部位 ----------
@@ -49,18 +49,21 @@ export const TYPES = {
   headbutt: { name: '頭突き', zone: 'head', move: 0.1, lunge: 2.5, gauge: 100, plus7: '必要なゲージが30減る' },
   beam: { name: 'ビーム', zone: 'head', move: 0.05, gauge: 100, plus7: '必要なゲージが30減る' },
   roll: { name: '転がり', zone: 'body', move: 0, low: true, gauge: 75, plus7: '必要なゲージが30減る' },
+  wind: { name: 'ゼンマイ', zone: 'body', move: 0.35, plus7: '速く動ける時間が1.3倍になる' },
+  mine: { name: 'しかけ箱', zone: 'legs', move: 0.35, plus7: '1つの箱が2回はねる' },
   passive: { name: '常時', zone: 'body', move: 1, plus7: '効果が1.3倍になる' },
   tackle: { name: '体当たり', zone: 'body', move: 0.3, lunge: 0.9 },
 };
 
 // ---------- エリア ----------
 // open:true のエリアだけ遊べる。false は「工事中」の門と影だけ。file=3Dモデルのファイル（いくつかのエリアを1つに入れてよい）
+// v=確率の表の何番目の版から入っているか（足したエリアは、いまの TABLE_V の次の数にして、TABLE_V も同じ数にする）
 export const AREAS = [
   null,
   { id: 1, key: 'kaden', name: '家電', full: '家電の丘', open: true, boss: 'fridge', color: '#ff8a5c', file: 'area1' },
   { id: 2, key: 'kouji', name: '工事現場', full: '止まった工事現場', open: true, boss: 'crane', color: '#ffc933', file: 'area2' },
   { id: 3, key: 'gakkou', name: '学校', full: '夜の校舎', open: true, boss: 'anatomy', color: '#6f8cff', file: 'area2' },
-  { id: 4, key: 'omocha', name: 'おもちゃ', full: 'おもちゃの国', open: false, color: '#ff6fa3' },
+  { id: 4, key: 'omocha', name: 'おもちゃ', full: 'おもちゃの国', open: true, boss: 'general', color: '#ff6fa3', file: 'area2', v: 2 },
   { id: 5, key: 'gakki', name: '楽器', full: '楽器の森', open: false, color: '#b07cff' },
   { id: 6, key: 'wafuu', name: '和風', full: '和風の庭', open: false, color: '#e8574a' },
   { id: 7, key: 'yuuenchi', name: '遊園地', full: 'さびた遊園地', open: false, color: '#ff9ad5' },
@@ -72,6 +75,7 @@ export const AREA_HEN = 99; // 変なパーツ（ガチャだけ）
 
 // ---------- パーツ ----------
 // 番号は変えないこと（セーブに使う）。エリアn = n0〜n7、変なパーツ = 110〜
+// 前からあるエリアやガチャにパーツだけを足す時は、{ } の中に tv（確率の表の何番目の版からか）を書く。いまの TABLE_V の次の数にして、TABLE_V も同じ数にする
 // f = [出だし, 当たる, 終わり]（コマ）  reach = 届く(m)  ang = 左右の角度(度)  cd = 待ち秒
 export const PARTS = [];
 function P(id, key, name, area, kind, rar, hp, w, type, f, dmg, push, reach, ang, cd, sp, desc) {
@@ -115,6 +119,16 @@ P(35, 'gk_flask', 'フラスコ砲', 3, K_ARM, 2, 110, 15, 'lob', [14, 0, 18], 7
 P(36, 'gk_anatomy', '人体模型の足', 3, K_LEGS, 2, 130, 10, 'dash', [8, 11, 8], 33, 1.9, 0.25, 60, 1.8, { dist: 3.5, jump: 1.0, move: 1.18, charges: 2, boss: true }, '続けて2回ダッシュできる');
 P(37, 'gk_locker', '開かずのロッカー', 3, K_BODY, 3, 420, 45, 'passive', null, 0, 0, 0, 0, 0, { guard: 0.12, burst: 120, burstPush: 6, burstR: 3 }, '本体が受けるダメージ12%減。外れる時に大爆発');
 
+// おもちゃ
+P(40, 'om_blocks', '積み木の胴体', 4, K_BODY, 0, 260, 28, 'passive', null, 0, 0, 0, 0, 0, { rebuild: 0.6 }, 'こわれても、1回だけ自分で積み直す');
+P(41, 'om_bubble', 'しゃぼん玉の腕', 4, K_ARM, 0, 110, 11, 'shot', [14, 0, 14], 26, 5.5, 8, 0, 2.2, { n: 1, spd: 5, size: 0.8 }, 'ゆっくり進む大きな玉。当たると遠くへ押す');
+P(42, 'om_top', 'コマの足', 4, K_LEGS, 0, 140, 14, 'dash', [8, 14, 10], 30, 2.2, 0.55, 180, 1.5, { dist: 3.9, jump: 1.0, move: 1.0 }, '回りながら体当たり。まわり全部に当たる');
+P(43, 'om_punch', '飛び出すパンチ', 4, K_ARM, 1, 130, 15, 'heavy', [14, 8, 18], 46, 2.8, 3.4, 14, 1.8, { lunge: 0.2, ext: 1 }, 'バネのグローブが、まっすぐ遠くへのびる');
+P(44, 'om_plush', 'ぬいぐるみの頭', 4, K_HEAD, 1, 170, 9, 'headbutt', [18, 8, 24], 75, 6.5, 1.4, 75, 0, { lunge: 2.2, gauge: 90 }, '必殺。ふかふかの頭突きで、大きく押す');
+P(45, 'om_rc', '暴走リモコンカーの足', 4, K_LEGS, 2, 140, 16, 'dash', [8, 26, 10], 36, 2.4, 0.3, 60, 2.2, { dist: 7.0, jump: 0.9, move: 1.1, steer: 30 }, 'とても長いダッシュ。走りながら曲がれる');
+P(46, 'om_key', '大将軍のゼンマイ', 4, K_BACK, 2, 170, 20, 'wind', [20, 0, 6], 0, 0, 0, 0, 8, { fast: 6, fastMul: 1.35, slow: 2, slowMul: 0.85, boss: true }, '巻くと6秒、足も技の待ちも速くなる。そのあと2秒おそい');
+P(47, 'om_jack', '王様のびっくり箱', 4, K_BACK, 3, 150, 18, 'mine', [14, 0, 12], 105, 4.8, 2.1, 180, 7, { near: 1.25, arm: 0.6, life: 10 }, '箱を置く。近づいた相手を、王様がはね飛ばす');
+
 // 変なパーツ（ガチャだけで手に入る）
 P(110, 'hn_pickle', '漬物石の胴体', AREA_HEN, K_BODY, 0, 220, 75, 'passive', null, 0, 0, 0, 0, 0, { hpMul: 1.5 }, '本体HP1.5倍。重くておそい');
 P(111, 'hn_shoes', 'あべこべ靴', AREA_HEN, K_LEGS, 0, 130, 10, 'dash', [8, 13, 8], 30, 2, 0.25, 60, 1.0, { dist: 3.7, jump: 1.0, move: 1.3, mirror: true }, '左右の操作が逆。とても速い');
@@ -134,7 +148,7 @@ P(121, 'hn_megaphone', '天の声の拡声器', AREA_HEN, K_HEAD, 3, 150, 15, 'r
 
 export const CARDBOARD = [1, 2, 3, 3, 4, 5]; // 部位ごとの段ボールの番号
 export const TACKLE = { id: 0, key: 'tackle', name: '体当たり', type: 'tackle', f: [10, 6, 16], dmg: 20, push: 1, reach: 0.5, ang: 60, cd: 0.6, sp: {}, rar: 0, area: 0, kind: -1 };
-export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 36種
+export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 44種
 export const partByKey = (k) => PARTS.find((p) => p && p.key === k);
 
 // ---------- 敵 ----------
@@ -143,7 +157,7 @@ export const partByKey = (k) => PARTS.find((p) => p && p.key === k);
 //   bomb=転がってきて爆発  drop=空から落とす  lob=投げた物が床に残る
 // hp=体力 atk=攻撃 push=押す力 r=半径 w=重さ spd=近づく速さ st=[構え,攻撃,休み](コマ) at=攻撃を始める体のすき間(m)
 // keep=[これより近いと下がる,これより遠いと近づく] zone=当たる部位 neji=[最小,最大] fx=撃つ物の3Dモデル
-// 番号：いまの敵は1〜10。足す時は21から（11〜20はボスの番号＝10＋エリアの番号）
+// 番号：1〜10と、21から（11〜20はボスの番号＝10＋エリアの番号）
 export const FOES = [], isBoss = (k) => k > 10 && k < 21;
 const F = (id, key, name, area, how, o) => { FOES[id] = { id, key, name, area, how, see: 9, ...o }; };
 F(1, 'fo_plug', 'コンセントヘビ', 1, 'bite', { hp: 115, atk: 44, push: 1.2, r: 0.45, w: 55, spd: 3.4, st: [26, 14, 58], at: 2.2, go: 3.0, zone: 'legs', neji: [8, 11] });
@@ -156,6 +170,9 @@ F(7, 'fo_desk', '机ムカデ', 3, 'rush', { hp: 230, atk: 56, push: 3, r: 0.6, 
 F(8, 'fo_chalk', 'チョーク隊', 3, 'shoot', { hp: 205, atk: 32, push: 0.7, r: 0.55, w: 80, spd: 2.4, st: [32, 36, 84], at: 8.5, keep: [4.5, 7.5], n: 3, gap: 12, shot: [12, 10.5, 0.28], zone: 'body', neji: [10, 14], fx: 'fx_chalk' });
 F(9, 'fo_bucket', 'バケツ坊', 3, 'lob', { hp: 215, atk: 44, push: 1.4, r: 0.5, w: 85, spd: 2.6, st: [28, 12, 92], at: 7, keep: [3.5, 6.5], fall: [42, 1.6], pool: [240, 1.9], zone: 'legs', neji: [10, 14] });
 F(10, 'fo_plug', 'よれよれヘビ', 0, 'bite', { hp: 120, atk: 22, push: 1.3, r: 0.45, w: 50, spd: 2.7, st: [36, 14, 84], at: 2.2, go: 3.0, zone: 'arm', neji: [0, 0] }); // 最初のゴミ山だけ
+F(21, 'fo_mouse', 'ゼンマイねずみ', 4, 'rush', { hp: 250, atk: 37, push: 2.8, r: 0.5, w: 80, spd: 3.8, st: [34, 50, 104], at: 7.5, rush: 8.6, turn: 9, zone: 'legs', neji: [12, 16] }); // 走った後は、ネジが切れて長く休む
+F(22, 'fo_soldier', 'ブリキの兵隊', 4, 'shoot', { hp: 260, atk: 24, push: 1, r: 0.5, w: 95, spd: 2.5, st: [34, 40, 82], at: 8.5, keep: [4.5, 7.5], n: 3, gap: 14, shot: [11, 10.5, 0.3], zone: 'body', neji: [12, 16], fx: 'fx_cork' });
+F(23, 'fo_bear', 'だきつきグマ', 4, 'suck', { hp: 310, atk: 41, push: 3.2, r: 0.65, w: 130, spd: 2.6, st: [26, 92, 68], at: 4.8, suck: [58, 6.2, 42, 2.9], rush: 9, zone: 'body', neji: [13, 17] });
 export const foesOf = (a) => FOES.filter((q) => q && q.area === a);
 
 // ---------- ボス ----------
@@ -171,9 +188,14 @@ BOSS[12] = { id: 12, ai: 'crane', down: 1, body: 0.29, key: 'bo_crane', name: '�
 BOSS[13] = { id: 13, ai: 'anatomy', down: 1.2, body: 0.5, key: 'bo_anatomy', name: '走る人体模型', area: 3, hp: 4500, r: 0.75, spd: 4.4, turn: 60, wait: [38, 72], parts: [360, 360, 380, 420], pn: ['右腕', '左腕', '頭', '足'], prize: 36, items: [[10], [33, 11], [14, 20, 25]], itemHP: 200,
   punch: { up: 22, gap: 16, rec: 30, reach: 1.5, ang: 58, dmg: 32, push: 3 }, dash: { up: 40, up2: 32, lock: 26, on: 20, v: 30, n: 3, tired: 110, reach: 0.3, ang: 75, dmg: 45, push: 3.5 },
   throw: { up: 28, v: 15, out: 44, r: 0.5, dmg: 35, push: 1.5, rec: 100 }, wind: { up: 32, on: 6, rec: 40, reach: 6.5, ang: 42, dmg: 28, push: 7 }, burst: { up: 28, gap: 17, rec: 52, v: 11, life: 66, r: 0.34, dmg: 26, push: 1 }, smash: { up: 34, rec: 44, reach: 2.4, ang: 90, dmg: 60, push: 5, wave: 0.13, life: 58, dmg2: 34 } };
+BOSS[14] = { id: 14, ai: 'general', down: 1.5, body: 0.42, key: 'bo_general', name: 'ゼンマイ大将軍', area: 4, fx: 'fx_cork', hp: 5200, r: 1.3, spd: 2.2, turn: 24, wait: [30, 58], parts: [500, 460, 420, 0], pn: ['サーベルの腕', '大砲の腕', '帽子', ''], prize: 46,
+  neji: { max: 10500, use: [6, 10, 10, 6, 18], back: 9, stop: 300, wind: 60 }, // 背中のネジ：use=1コマに減る数（歩く、技1〜4） back=背中に当てた時に減る数（ダメージ1につき） stop=止まるコマ wind=巻き直すコマ
+  march: { up: 32, gap: 24, n: 4, v: 6.5, rec: 40, reach: 0.6, dmg: 20, push: 2.6, life: 58, dmg2: 19 }, saber: { up: 40, on: 12, gap: 36, rec: 42, reach: 2.4, dmg: 38, push: 4.5 },
+  cork: { up: 38, gap: 20, n: 3, rec: 46, v: 13, life: 70, r: 0.45, dmg: 25, push: 2.4 }, rush: { up: 36, on: 46, rec: 48, v: 10.5, reach: 0.35, ang: 75, dmg: 36, push: 4.5 } };
 BOSS[11].hint = '「吸いこみ」にたえると、扉が開いて弱点が出る！';
 BOSS[12].hint = '鉄球を柱にぶつけさせると、親方がのびる！';
 BOSS[13].hint = '3回つづけて走ったあとは、つかれている。落とした部品は拾って使える！';
+BOSS[14].hint = '動くほど、背中のネジがゆるむ。切れると5秒止まる！ 背中をねらおう！';
 export const bossOf = (a) => BOSS.find((q) => q && q.area === a);
 // 設計図（ボスをはじめて倒すと1枚もらえる。10枚で「天下一のロボ」の絵が完成する）
 // name=ロボのどこ  d=線の絵（たて520 よこ400）  say=書いてある言葉  note=読んだ時の気持ち
@@ -182,7 +204,7 @@ export const PLAN = [
   { name: 'むね', d: 'M140 190h120v130H140z M140 236h120 M152 200v26 M152 248v44', say: 'むねには、いちばん古い冷蔵庫を使う。\nみんなのごはんを、ずっと守ってきたから。', note: 'だれかの手書きの文字だ。\n「天下一のロボ」……？' },
   { name: '右うで', d: 'M134 198L70 250l9 13 61-47z M124 212l-13 6-1 13-14 2-3 13 M66 256h16v52H66z M74 308v10 M74 318a14 14 0 1 1-14 14', say: '右うでは、あのクレーン。\nこの島の家は、ぜんぶ こいつが建てた。', note: '冷蔵庫も、クレーンも……。\n捨てられたんじゃなくて、だれかが集めていた？' },
   { name: '足', d: 'M150 328h40l-6 116h-28z M210 328h40l-6 116h-28z M160 346c8 24 8 56 2 88 M179 346c-6 24-6 56-2 88 M220 346c8 24 8 56 2 88 M239 346c-6 24-6 56-2 88', say: '足は、理科室のあいつ。\nだれよりも速く、かけつけられるように。', note: 'わかってきた。島のガラクタはぜんぶ、\n「天下一のロボ」の材料だったんだ。\nじゃあ、きみのそのコアは……？' },
-  { name: '頭', d: 'M160 108a40 40 0 0 1 80 0v34a12 12 0 0 1-12 12h-56a12 12 0 0 1-12-12z M175 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M207 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M184 142h32', say: '', note: '' },
+  { name: '頭', d: 'M160 108a40 40 0 0 1 80 0v34a12 12 0 0 1-12 12h-56a12 12 0 0 1-12-12z M175 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M207 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M184 142h32', say: '頭は、ゼンマイの大将軍。\nだれよりも たくさん、遊んでもらった やつだから。', note: '「遊んでもらった」……？\nよく見ると、線がガタガタで、字も大きい。\nこれを書いたのは、もしかして、子ども……？' },
   { name: '左うで', d: 'M266 198l64 52-9 13-61-47z M318 256h16v34l18 38h-52l18-38z', say: '', note: '' },
   { name: '背中', d: 'M150 184V60h-46v72h46 M250 184V60h46v72h-46', say: '', note: '' },
   { name: 'かた', d: 'M112 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M134 174v44 M112 196h44 M244 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M266 174v44 M244 196h44', say: '', note: '' },
@@ -236,12 +258,14 @@ export const FLOORS = [
 ];
 export const floorFor = (n) => FLOORS.find((x) => n <= x.max) || FLOORS[2];
 
-// 舞台の仕掛け（弱めにして、腕前で勝てるようにする）
+// 舞台の仕掛け（弱めにして、腕前で勝てるようにする）。cut=せまいボタンで2行にする時の、名前の切れ目
 export const STAGES = [
-  { id: 0, key: 'kaden', name: 'コンベア工場', note: '床が動く', belt: 0.9, beltW: 2.6 },
-  { id: 1, key: 'kouji', name: '鉄骨やぐら', note: '床が揺れる', sway: 0.7, swayT: 6 },
-  { id: 2, key: 'gakkou', name: '夜のろうか', note: '床がすべる', slip: 0.45, slide: 0.888 },
+  { id: 0, key: 'kaden', name: 'コンベア工場', cut: 4, note: '床が動く', belt: 0.9, beltW: 2.6 },
+  { id: 1, key: 'kouji', name: '鉄骨やぐら', cut: 2, note: '床が揺れる', sway: 0.7, swayT: 6 },
+  { id: 2, key: 'gakkou', name: '夜のろうか', cut: 2, note: '床がすべる', slip: 0.45, slide: 0.888 },
+  { id: 3, key: 'omocha', name: 'オルゴールの台', cut: 6, note: '床がゆっくり回る', turn: 1 }, // turn=床の端の速さ 秒速(m)
 ];
+export const stageTag = (s) => `<span class="nb">${s.name.slice(0, s.cut)}<wbr>${s.name.slice(s.cut)}</span>`;
 
 // ---------- 総合力と階級 ----------
 export const growOf = (id, plus) => (PARTS[id] && PARTS[id].area ? RARITY[PARTS[id].rar].grow * plus : 0);
@@ -278,18 +302,22 @@ export const luck = (t, k) => ((t % 100000) * 7919 + k * 1013) % 10000;
 export const pickNo = (t, c) => (((t - (t % 1000)) / 1000) * 31 + (t % 1000) * 17) % c;
 const RATE_AP = [[3, 0, 50], [2, 50, 400], [1, 400, 2000], [0, 2000, 10000]], RATE_GA = [[3, 0, 50], [2, 50, 500], [1, 500, 4000], [0, 4000, 10000]];
 export const RATE_TEXT = { ap: ['80%', '16%', '3.5%', '0.5%'], ga: ['60%', '35%', '4.5%', '0.5%'] };
-export const openAreas = () => AREAS.filter((a) => a && a.open).map((a) => a.id); // 開いているエリアの番号
-const areaParts = (a, r) => PART_LIST.filter((p) => p.area === a && p.rar === r && !p.sp.boss).map((p) => p.id);
-const fromOpen = (r) => openAreas().flatMap((a) => areaParts(a, r));
+// ---- 確率の表の版 ----
+// エリアを足して公開しても、データベースの中の表は、管理者が［入れ直す］を押すまで前のまま。その間は useTable で前の表に合わせて、前の候補だけで計算する
+//（表と合わない結果を書くと、守りのルールに断られて、ガチャや鑑定が止まってしまう）。足したエリアの門は、表が新しくなったら開く
+export const TABLE_V = 2; // エリアやパーツを足して公開するたびに1ふやす。前の公開は1
+let table = TABLE_V;
+export const openAreas = (v = table) => AREAS.filter((a) => a && a.open && (a.v || 1) <= v).map((a) => a.id); // 開いているエリアの番号
+const areaParts = (a, r, v) => PART_LIST.filter((p) => p.area === a && p.rar === r && !p.sp.boss && (p.sp.tv || 1) <= v).map((p) => p.id);
 // 候補の表。w=種類 a=エリア k=計算に使う数 lo〜hi=当たりの範囲 y=ガチャの天井(0=数え直す 1=数える 2=天井) first=はじめての1回だけ
-export function drawGroups() {
-  const G = {}, add = (key, o, ids) => { if (ids.length) G[key] = { ...o, c: ids.length, ids }; };
-  for (const a of openAreas()) {
-    for (const [r, lo, hi] of RATE_AP) add(`a${a}r${r}`, { w: 'ap', a: String(a), k: 100 + a, lo, hi }, areaParts(a, r));
-    add(`a${a}f`, { w: 'ap', a: String(a), k: 100 + a, lo: 0, hi: 0, first: 'ap1' }, areaParts(a, 1)); // はじめての鑑定はレア
+export function drawGroups(v = table) {
+  const fromOpen = (r) => openAreas(v).flatMap((a) => areaParts(a, r, v)), G = {}, add = (key, o, ids) => { if (ids.length) G[key] = { ...o, c: ids.length, ids }; };
+  for (const a of openAreas(v)) {
+    for (const [r, lo, hi] of RATE_AP) add(`a${a}r${r}`, { w: 'ap', a: String(a), k: 100 + a, lo, hi }, areaParts(a, r, v));
+    add(`a${a}f`, { w: 'ap', a: String(a), k: 100 + a, lo: 0, hi: 0, first: 'ap1' }, areaParts(a, 1, v)); // はじめての鑑定はレア
     add(`b${a}`, { w: 'bo', a: String(a), k: 130 + a, lo: 0, hi: 1000 }, PART_LIST.filter((p) => p.area === a && p.sp.boss).map((p) => p.id));
   }
-  const hen = (r) => PART_LIST.filter((p) => p.area === AREA_HEN && p.rar === r).map((p) => p.id), rare = [], h = hen(1), ar = fromOpen(1);
+  const hen = (r) => areaParts(AREA_HEN, r, v), rare = [], h = hen(1), ar = fromOpen(1);
   for (let i = 0; i < Math.max(h.length * 4, ar.length); i++) { if (i < h.length * 4) rare.push(h[i % h.length]); if (i < ar.length) rare.push(ar[i]); } // 変なパーツは4枠、エリアのパーツは1枠ずつ
   const sr = [...hen(2), ...fromOpen(2)], ur = [...hen(3), ...fromOpen(3)], list = { 0: hen(0), 1: rare, 2: sr, 3: ur };
   for (const [r, lo, hi] of RATE_GA) add(`g${r}`, { w: 'ga', k: 120, lo, hi, y: r >= 2 ? 0 : 1 }, list[r]);
@@ -297,7 +325,8 @@ export function drawGroups() {
   add('gf', { w: 'ga', k: 120, lo: 0, hi: 0, y: 0, first: 'ga1' }, hen(0).filter((id) => !PARTS[id].sp.mirror)); // はじめてのガチャは変なパーツ（左右が逆になる靴は、案内の途中で迷うので出さない）
   return G;
 }
-export const DRAWS = drawGroups();
+export let DRAWS = drawGroups();
+export const useTable = (v) => { table = Math.min(TABLE_V, Math.max(1, v | 0)); DRAWS = drawGroups(); }; // データベースの表の版に合わせる
 // 書き込まれた時刻 t から、出る物を決める。first=はじめて、pity=激レア以上が出ていない回数
 export function drawResult(w, a, t, pity = 0, first = false) {
   for (const key in DRAWS) {
@@ -310,11 +339,11 @@ export function drawResult(w, a, t, pity = 0, first = false) {
 }
 // データベースに入れる「確率と候補の表」（管理者画面から入れる）
 export function buildMaster() {
-  const m = { v: 1, p: {}, up: {}, se: {}, dr: {}, co: { ...COST }, ar: {} };
+  const G = drawGroups(TABLE_V), m = { v: TABLE_V, p: {}, up: {}, se: {}, dr: {}, co: { ...COST }, ar: {} };
   for (const p of PART_LIST) m.p['' + p.id] = { r: p.rar, c: RARITY[p.rar].cost, s: RARITY[p.rar].sell, b: RARITY[p.rar].breaks, k: p.area !== AREA_HEN && p.rar <= 1 && !p.sp.boss };
   for (let i = 0; i <= PLUS_MAX; i++) { if (i < PLUS_MAX) m.up['' + i] = { n: i, r: Math.round(upRate(i) * 10000) }; m.se['' + i] = { n: i, v: sellBase(i) }; }
-  for (const a of openAreas()) m.ar['' + a] = a;
-  for (const k in DRAWS) { const { ids, ...o } = DRAWS[k]; m.dr[k] = { ...o, l: {} }; ids.forEach((id, i) => { m.dr[k].l['' + i] = { n: i, i: '' + id }; }); }
+  for (const a of openAreas(TABLE_V)) m.ar['' + a] = a;
+  for (const k in G) { const { ids, ...o } = G[k]; m.dr[k] = { ...o, l: {} }; ids.forEach((id, i) => { m.dr[k].l['' + i] = { n: i, i: '' + id }; }); }
   return m;
 }
 // 日と週（日本時間。週は月曜0時から）
@@ -332,7 +361,7 @@ export const TITLES = [
   { id: 'cardboard', name: '段ボール魂', how: '相棒戦で30回勝つ', ok: (q) => (q.st.bw || 0) + (q.st.bc || 0) >= 30 },
   { id: 'junk', name: '目利き', how: '50回鑑定する', ok: (q) => q.st.ap >= 50 },
   { id: 'gacha', name: '粗大ゴミ王', how: 'ガチャを50回引く', ok: (q) => q.st.ga >= 50 },
-  { id: 'boss', name: 'ボスハンター', how: '3体のボスを全部倒す', ok: (q) => q.pg.b1 && q.pg.b2 && q.pg.b3 },
+  { id: 'boss', name: 'ボスハンター', how: 'ボスを3体倒す', ok: (q) => q.pg.b1 && q.pg.b2 && q.pg.b3 },
   { id: 'legend', name: '伝説コレクター', how: '伝説を3種類持つ', ok: (q) => q.legends >= 3 },
 ];
 

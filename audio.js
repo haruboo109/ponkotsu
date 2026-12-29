@@ -54,6 +54,13 @@ const hz = (m) => 440 * pow(2, (m - 69) / 12);
 const seq = (a, f) => a.forEach((x, i) => f(x, i));
 const chordS = (b, t, d, ms, v, o = {}) => { for (const m of ms) for (const dt of [-0.07, 0.07]) T(b, { t, d, f: hz(m + dt), w: SAW, v, a: 0.012, k: 2.2, lp: 3400, lp2: 900, ...o }); };
 const S = {
+  // ---- おもちゃの国 ----
+  ratchet: () => { const b = B(0.55); for (let i = 0; i < 11; i++) { const t = i * 0.044; M(b, t, 0.75, [[1500 + i * 60, 1, 0.022], [2900 + i * 90, 0.7, 0.016], [640, 0.5, 0.03]]); N(b, { t, d: 0.007, f: 4600, m: HP, v: 0.5 }); } T(b, { d: 0.5, f: 210, f2: 420, w: SAW, lp: 900, lp2: 1900, v: 0.13, k: 0.5, am: 0.6, ar: 23 }); return [b, -15]; },
+  ratchet1: () => { const b = B(0.09); M(b, 0, 0.9, [[1750, 1, 0.03], [3300, 0.7, 0.02], [720, 0.6, 0.04]]); N(b, { d: 0.008, f: 5000, m: HP, v: 0.5 }); M(b, 0.028, 0.4, [[1250, 1, 0.02], [2500, 0.5, 0.014]]); return [b, -19]; },
+  unwind: () => { const b = B(0.95); let t = 0; for (let i = 0; i < 15; i++) { t += 0.02 + i * 0.0053; M(b, t, 0.7 * (1 - i * 0.04), [[1900 - i * 88, 1, 0.02], [3300 - i * 140, 0.5, 0.014]]); } T(b, { d: 0.85, f: 620, f2: 95, w: TRI, v: 0.36, k: 1.6, vb: 0.8, vr: 13 }); return [b, -14]; },
+  boing: () => { const b = B(0.8); T(b, { d: 0.75, f: 155, f2: 330, fc: 0.4, w: SAW, lp: 2600, lp2: 700, q: 3, v: 0.5, k: 3.2, vb: 3.4, vr: 17, a: 0.002 }); T(b, { d: 0.5, f: 520, f2: 1250, fc: 0.5, w: TRI, v: 0.2, k: 5, vb: 1.6, vr: 17 }); N(b, { d: 0.05, f: 2600, v: 0.5, k: 4 }); seq([1568, 1976, 2349, 3136], (f, i) => M(b, 0.07 + i * 0.045, 0.22, bar(f, 0.35))); return [rev(b, 0.5, 0.25), -11]; },
+  bubble: () => { const b = B(0.22); T(b, { d: 0.05, f: 420, f2: 1500, v: 0.8, k: 2 }); T(b, { t: 0.05, d: 0.09, f: 1300, f2: 2600, v: 0.35, k: 5 }); N(b, { t: 0.035, d: 0.05, f: 6200, m: HP, v: 0.25, k: 5 }); return [b, -16]; },
+  blocks: () => { const b = B(0.5); seq([[0, 620], [0.055, 820], [0.1, 700], [0.15, 980], [0.2, 1240]], ([t, f]) => M(b, t, 0.8, [[f, 1, 0.055], [f * 2.4, 0.45, 0.03], [f * 0.5, 0.35, 0.05]])); return [b, -14]; },
   // ---- 画面のボタンと合図 ----
   tap: () => { const b = B(0.09); M(b, 0, 0.9, [[760, 1, 0.05], [1730, 0.5, 0.03], [3100, 0.3, 0.02]]); N(b, { d: 0.008, f: 5000, m: HP, v: 0.35 }); return [b, -21]; },
   target: () => { const b = B(0.16); T(b, { d: 0.05, f: 1047, w: SQ, lp: 3200, v: 0.4, k: 1 }); T(b, { t: 0.055, d: 0.08, f: 1568, w: SQ, lp: 3600, v: 0.4, k: 2 }); return [b, -21]; },
@@ -270,7 +277,7 @@ class Score { // 曲を1つの波にまとめる
 }
 
 // ============================================================
-//  曲：6つ
+//  曲：7つ
 // ============================================================
 export const SONG = {
   // 広場：がらくた楽団の、のんびりした行進
@@ -324,6 +331,21 @@ export const SONG = {
         t.dr('wood', s, 0.16, 0.45, 0.25, 1250); t.dr('wood', s + 4, 0.08, 0.45, 0.25, 940); t.dr('wood', s + 8, 0.1, 0.45, 0.25, 940); if (b % 4 === 0) t.dr('tri', s, 0.1, -0.5, 0.4); if (b >= 16) { t.dr('kick', s, 0.2, 0, 0.15); t.dr('shk', s + 4, 0.08, -0.3, 0.2); t.dr('shk', s + 8, 0.09, -0.3, 0.2); } if (b % 16 === 15) t.dr('bel2', s, 0.2, 0, 0.5);
       });
     } },
+  // おもちゃの国：オルゴールと、ゼンマイじかけの楽隊
+  omocha: { bpm: 124, bars: 32, rt: 1.5, ch: 'C Am Dm G7 C F Dm7,G7 C | C E7 Am F C/G Am Dm7,G7 C | F G C Am Dm7 G7 C C7 | F Fm C A7 D7 D7 G7 G7',
+    A: 'g5:2 e5:2 c5:2 e5:2 g5:4 c6:4 | b5:2 a5:2 e5:2 a5:2 c6:6 r:2 | a5:2 f5:2 d5:2 f5:2 a5:4 d6:4 | c6:2 b5:2 g5:2 b5:2 d6:6 r:2 | e6:4 d6:2 c6:2 g5:4 e5:4 | f5:2 a5:2 c6:2 a5:2 f6:4 e6:2 d6:2 | c6:2 a5:2 f5:2 a5:2 b5:2 g5:2 d5:2 g5:2 | c6:4 g5:2 e5:2 c5:4 r:4',
+    A2: 'g5:2 e5:2 c5:2 e5:2 g5:4 c6:4 | b5:2 g+5:2 e5:2 g+5:2 d6:6 r:2 | c6:2 b5:2 a5:2 b5:2 c6:4 e6:4 | f6:4 c6:2 a5:2 f5:4 a5:4 | g5:2 c6:2 e6:2 c6:2 g6:4 e6:4 | c6:2 e6:2 a5:2 c6:2 e5:4 a5:4 | f5:2 a5:2 d6:2 c6:2 b5:2 d6:2 g5:2 b5:2 | c6:6 g5:2 c6:4 r:4',
+    C: 'a5:6 c6:2 f6:8 | g5:6 b5:2 d6:8 | e6:4 d6:2 c6:2 g5:4 c6:4 | a5:4 c6:4 e6:8 | d6:4 c6:2 a5:2 f5:4 a5:4 | b5:4 a5:2 g5:2 f5:4 d5:4 | e5:4 g5:4 c6:4 e6:4 | b-5:8 e6:4 r:4 | a5:6 c6:2 f6:8 | a-5:6 c6:2 f6:4 a-5:4 | g5:4 c6:4 e6:4 g6:4 | c+6:6 b5:2 a5:4 g5:4 | f+5:4 a5:4 d6:4 f+5:4 | a5:4 c6:4 f+6:4 e6:2 d6:2 | d6:2 b5:2 g5:2 b5:2 d6:2 f6:2 d6:2 b5:2 | g5:2 a5:2 b5:2 c6:2 d6:2 e6:2 f6:2 f+6:2',
+    f(t, o) {
+      t.mel('box', o.A, 0, 0.4, 0.1, 0.35, { up: 12, echo: 0.18 }); t.mel('box', o.A2, 128, 0.36, 0.1, 0.35, { up: 12, echo: 0.16 }); t.mel('toy', o.A2, 128, 0.22, -0.35, 0.25); t.mel('whis', o.C, 256, 0.4, -0.05, 0.3); t.mel('box', o.C, 256, 0.15, 0.4, 0.35, { up: 12 }); t.mel('ep', o.C, 256, 0.16, 0.25, 0.2, { up: -12 });
+      t.each((b, s) => {
+        const c = t.ch(b), c2 = t.ch(b, 0.5), r = low(c.bass, 36), r2 = t.cs[b].length > 1 ? low(c2.root, 36) : low((c.root + 7) % 12, 31); t.note(b < 8 ? 'pizz' : 'tuba', r, s, 2.8, b < 8 ? 0.5 : 0.42, -0.05, 0.1); t.note(b < 8 ? 'pizz' : 'tuba', r2, s + 8, 2.8, b < 8 ? 0.45 : 0.38, -0.05, 0.1); if (b >= 16 && b % 2) t.note('tuba', r2 + 2, s + 14, 1.5, 0.28, -0.05, 0.08);
+        for (const h of [0, 1]) for (const m of vo(t.ch(b, h / 2), 64)) { t.note('pizz', m, s + h * 8 + 4, 1.5, 0.15, 0.3, 0.2); if (b >= 8) t.note('acc', m, s + h * 8 + 4, 1.3, 0.07, -0.35, 0.15); if (b >= 16) t.note('banjo', m, s + h * 8 + 6, 1.4, 0.08, 0.45, 0.12); }
+        const tk = b % 4 === 3 ? [0, 2, 4, 6, 8, 10, 12, 13, 14, 15] : [0, 2, 4, 6, 8, 10, 12, 14]; for (const k of tk) t.dr('wood', s + k, k % 4 ? 0.09 : 0.17, 0.4, 0.15, k % 8 === 4 ? 1650 : 1320); // ゼンマイのカチカチ
+        if (b >= 8) { t.dr('kick', s, 0.34); t.dr('kick', s + 8, 0.3); t.dr('snr', s + 4, 0.15, 0.1, 0.15); t.dr('snr', s + 12, 0.17, 0.1, 0.15); if (b % 4 === 3) for (const k of [13, 14, 15]) t.dr('snr', s + k, 0.1 + (k - 12) * 0.02, 0.1, 0.15); for (let i = 2; i < 16; i += 4) t.dr('hat', s + i, 0.1, -0.35); }
+        if (b % 8 === 0) t.dr('cra', s, b ? 0.13 : 0.05, 0.25); if (b % 4 === 0) t.dr('tri', s, 0.13, -0.5, 0.35); if (b % 8 === 7) { const a = vo(c2, 88); for (let i = 0; i < 8; i++) t.note('box', a[i % a.length] + (i > 3 ? 12 : 0), s + 8 + i, 1, 0.1, i % 2 ? 0.5 : -0.5, 0.35); }
+      });
+    } },
   // 対戦：まっすぐ走る、熱いロック
   battle: { bpm: 172, bars: 32, rt: 0.9, ch: 'Em Em C,D Em | Em C G D Em C Am B7 | Em C G D Em C Am B7 | C D Bm Em C D Em B7 | Am,Bm C,D Em B7',
     I: 'e3:2 e3:2 g3:2 e3:2 a3:2 e3:2 b-3:1 a3:1 g3:2 | e3:2 e3:2 g3:2 e3:2 b3:2 a3:2 g3:2 d3:2 | c3:2 c3:2 c3:2 g3:2 d3:2 d3:2 d3:2 a3:2 | e3:2 e3:2 g3:2 a3:2 b3:4 r:4',
@@ -365,7 +387,7 @@ if (inWorker) { const q = []; let on = false; const go = () => { const k = q.shi
 //  鳴らす係
 // ============================================================
 const A = { ctx: null, buf: new Map(), wk: null, asked: new Set(), se: 0.85, bgm: 0.55, want: null, cur: null, last: {}, live: 0, hold: null, ms: 0, off: false };
-const DUCK = { win: 2.4, lose: 2.2, ringout: 1.2, ko: 0.9, bossbang: 2.4, 'reveal~3': 3.4, 'reveal~2': 1.4, 'upok~2': 3, 'upok~1': 1.4, upbreak: 1.6 }, GAP = { scrub: 0.075, step: 0.05, sizzle: 0.12, breath: 0.1, hit1: 0.03, clank: 0.05, pop: 0.05 }, PIT = { hit1: 0.09, hit2: 0.08, hit3: 0.06, step: 0.12, clank: 0.1, swing1: 0.1, swing2: 0.08, swing3: 0.06, scrub: 0.1, pop: 0.12, run: 0.08, jump: 0.06, land: 0.1, toss: 0.08, coin: 0.04, foedown: 0.08, foepop: 0.1, break: 0.05, guard: 0.04, bstep: 0.06 };
+const DUCK = { win: 2.4, lose: 2.2, ringout: 1.2, ko: 0.9, bossbang: 2.4, 'reveal~3': 3.4, 'reveal~2': 1.4, 'upok~2': 3, 'upok~1': 1.4, upbreak: 1.6 }, GAP = { scrub: 0.075, step: 0.05, sizzle: 0.12, breath: 0.1, hit1: 0.03, clank: 0.05, pop: 0.05 }, PIT = { hit1: 0.09, hit2: 0.08, hit3: 0.06, step: 0.12, clank: 0.1, swing1: 0.1, swing2: 0.08, swing3: 0.06, scrub: 0.1, pop: 0.12, run: 0.08, ratchet1: 0.07, bubble: 0.12, boing: 0.05, jump: 0.06, land: 0.1, toss: 0.08, coin: 0.04, foedown: 0.08, foepop: 0.1, break: 0.05, guard: 0.04, bstep: 0.06 };
 const curve = (v) => pow(max(0, min(1, v)), 1.6), toBuf = (c) => { const b = new AudioBuffer({ length: c[0].length, numberOfChannels: c.length, sampleRate: SR }); c.forEach((x, i) => b.copyToChannel(x, i)); return b; };
 function ask(ks, first) { const k = ks.filter((x) => !A.asked.has(x)); if (!k.length) return; for (const x of k) A.asked.add(x); if (A.wk) A.wk.postMessage({ k, first }); else k.forEach((x, i) => setTimeout(() => got({ k: x, c: SONG[x] ? makeSong(x) : [makeSe(x)] }), 60 * i)); }
 function got(m) { try { A.buf.set(m.k, toBuf(m.c)); } catch { return; } A.ms += m.ms || 0; if (m.k === A.want) play(); }

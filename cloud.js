@@ -88,7 +88,7 @@ export async function enter() {
   try { C.box = { nj: 0, part: [], junk: [], ...JSON.parse(localStorage.getItem(SK + u) || '{}') }; } catch { /* こわれていたら空から */ }
   const hear = (p, f) => new Promise((ok, no) => { unMe.push(F.onValue(ref(p), (s) => { f(s.val()); ok(); }, no)); });
   await Promise.all([hear('users/' + u, (v) => { C.me = fill(v); C.fresh = !v || v.nj === undefined; say('me'); }), hear('public/' + u, (v) => { C.pub = v; say('me'); }), hear('muted/' + u, (v) => { C.muted = v; say('muted', v); }), read('admins/' + u).then((v) => { C.admin = v != null; })]);
-  if (C.muted && C.muted.b) return { banned: true }; if (!C.name) return { needName: true }; C.master = await read('master/v'); if (!C.master) return { noMaster: true };
+  if (C.muted && C.muted.b) return { banned: true }; if (!C.name) return { needName: true }; await hear('master/v', (v) => { C.master = v | 0; if (v) D.useTable(v); say('table'); }); if (!C.master) return { noMaster: true }; if (C.master > D.TABLE_V) return { old: true }; // 表が新しくなったら、遊んでいる間でもすぐ合わせる
   const back = await settle(null); pump(); return { back };
 }
 
@@ -316,7 +316,7 @@ export async function selfTest(o) {
   const tryOne = async (name, cost, go) => { const r = await ok(name, async () => { if (o.fresh) await o.fresh(); const a = await seq(go); purse -= cost; if (n++ % every === 0) await lie(a); return seq(() => settle(a, o.real)); }); if (r && r.id) got.add(r.key); return r; };
   const play = async () => {
     log('② 鑑定'); for (let i = 0; i < (o.ap || 0); i++) {
-      if (!(await cash(D.COST.ap))) break; const j = [0, 1, 2, 3, 4].map((x) => 'j' + ((x + i) % 5)).find((x) => !me().junk[x] && !C.box.junk.some((q) => q.j === x)), a = '' + (1 + (i % 3)); if (!j) break;
+      if (!(await cash(D.COST.ap))) break; const j = [0, 1, 2, 3, 4].map((x) => 'j' + ((x + i) % 5)).find((x) => !me().junk[x] && !C.box.junk.some((q) => q.j === x)), ar = D.openAreas(), a = '' + ar[i % ar.length]; if (!j) break;
       await ok('ガラクタを拾う', async () => { if (o.tick) await o.tick(1100); else await wait(Math.max(0, 1100 - (now() - (me().jt || 0)))); await upd({ [`${U}junk/${j}`]: { a, t: T() }, [U + 'jt']: T() }); jk.add(j); });
       const r = await tryOne('鑑定', D.COST.ap, async () => { const q = await start({ k: 'ap', n: rid(), a, j }, { [U + 'nj']: me().nj - D.COST.ap, [`${U}junk/${j}`]: null }); jk.delete(j); return q; }); if (r) out.wins.ap[D.PARTS[r.id].rar]++; if (i % beat === beat - 1) log(`　${i + 1}回`);
     }
