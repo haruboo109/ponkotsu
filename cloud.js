@@ -235,9 +235,10 @@ export async function matchEnd(id, r, ms = 12000) {
 export async function matchLeft() { const id = localStorage.getItem(SK + 'match_' + C.uid); if (!id) return null; try { return await matchEnd(id, null, 800); } catch { localStorage.removeItem(SK + 'match_' + C.uid); return null; } } // 前に相手の報告を待てなかった分
 
 // ---------- ランク戦の相手さがし ----------
-// 先に待っている人がいればその人を選び、いなければ自分が待つ（待っていた方が審判役）。on(文) で様子を知らせる
-export function seek(m, cls, pow, on) {
-  const base = `queue/${m}/${cls}`, mine = `${base}/${C.uid}`; let stop = false, unBy = null, unSee = null, done = null, busy = false; const res = new Promise((ok) => { done = ok; });
+// 待ち列は、ガチンコ戦(g)と相棒戦(b)に1つずつ。階級では分けない。何人も待っている時は、総合力が近い人から選ぶ
+// 先に待っている人がいればその人を選び、いなければ自分が待つ（待っていた方が審判役）
+export function seek(m, pow) {
+  const base = `queue/${m}/0`, mine = `${base}/${C.uid}`; let stop = false, unBy = null, unSee = null, done = null, busy = false; const res = new Promise((ok) => { done = ok; });
   const end = async (r) => { if (stop) return; stop = true; unBy && unBy(); unSee && unSee(); await F.remove(ref(mine)).catch(() => {}); F.onDisconnect(ref(mine)).cancel().catch(() => {}); done(r); };
   const good = (u, v) => u !== C.uid && !v.by && v.v === D.VERSION && now() - v.t < 30000 && !C.me.bl[u];
   (async () => {
@@ -246,7 +247,7 @@ export function seek(m, cls, pow, on) {
     const list = (o) => Object.entries(o || {}).filter(([u, v]) => good(u, v)).sort((a, b) => Math.abs(a[1].s - pow) - Math.abs(b[1].s - pow) || Math.abs(a[1].r - my) - Math.abs(b[1].r - my));
     for (const [u, v] of Object.entries((await read(base)) || {})) if (now() - v.t > 61000) F.remove(ref(`${base}/${u}`)).catch(() => {});
     if (await grab(list(await read(base)))) return; if (stop) return;
-    await F.onDisconnect(ref(mine)).remove(); await F.set(ref(mine), { ...rec, t: ts() }); const t0 = (await read(mine + '/t')) || now(); on && on('wait');
+    await F.onDisconnect(ref(mine)).remove(); await F.set(ref(mine), { ...rec, t: ts() }); const t0 = (await read(mine + '/t')) || now();
     unBy = F.onValue(ref(mine + '/by'), async (s) => { const u = s.val(); if (u && !stop) { const p = await profile(u); end({ host: true, u, n: p ? p.n : '？', room: 'q' + C.uid + t0 }); } });
     // 同じ瞬間に2人が待ち始めた時は、後から来た方が、先の人を選びに行く
     unSee = F.onValue(ref(base), async (s) => { if (stop || busy) return; const l = list(s.val()).filter(([u, v]) => v.t < t0 || (v.t === t0 && u < C.uid)); if (l.length && !(s.val()[C.uid] || {}).by) { busy = true; await F.remove(ref(mine)).catch(() => {}); if (!(await grab(l)) && !stop) await F.set(ref(mine), { ...rec, t: ts() }).catch(() => {}); busy = false; } });

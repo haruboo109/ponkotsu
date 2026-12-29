@@ -148,7 +148,7 @@ export class Pad { // 右側のボタン。部位が外れると、ボタンも�
 const bodyHtml = '<div class="bd"><i></i><i></i><i></i><i></i><i></i><i></i></div>';
 const partCls = (A, M, i, s) => { const k = A[ent(i) + E.SL + s]; if (k < 0) return 'n'; const r = A[OI + k * IS + 1] / M.inst[k].hp; return r > 0.6 ? '' : r > 0.3 ? 'y' : 'r'; };
 // 名前・HP・部位の札（対戦と島で使う）。c='me' は自分、'op rv' は相手
-export function mkPl(root, i, name, c) { const d = el(`<div class="pl ${c}">${bodyHtml}<div class="grow"><div class="nm">${esc(name)}</div><div class="hp"><s></s><i></i><b></b></div>${c === 'me' ? '<div class="gg"><i></i></div>' : ''}</div></div>`); root.append(d); return { i, d, hp: $('.hp', d), a: $('.hp i', d), b: $('.hp s', d), t: $('.hp b', d), g: $('.gg i', d), p: $$('.bd i', d) }; }
+export function mkPl(root, i, name, c, rt) { const d = el(`<div class="pl ${c}">${bodyHtml}<div class="grow"><div class="nm">${esc(name)}${rt != null ? `<small>レート ${num(rt)}</small>` : ''}</div><div class="hp"><s></s><i></i><b></b></div>${c === 'me' ? '<div class="gg"><i></i></div>' : ''}</div></div>`); root.append(d); return { i, d, hp: $('.hp', d), a: $('.hp i', d), b: $('.hp s', d), t: $('.hp b', d), g: $('.gg i', d), p: $$('.bd i', d) }; }
 const hpBar = (q, v, m) => { const r = clamp(v / m, 0, 1), t = `scaleX(${r.toFixed(3)})`, c = Math.min(Math.ceil(v), Math.max(1, Math.round(m))); if (q.r === t && q.m === m && q.c === c) return; q.r = t; q.m = m; q.c = c; q.a.style.transform = t; q.b.style.transform = t; q.hp.classList.toggle('lo', r < 0.3); q.hp.classList.toggle('md', r >= 0.3 && r < 0.6); setT(q.t, `${num(c)} / ${num(m)}`); };
 export function drawPl(q, S, A, M) { const e = ent(q.i); hpBar(q, A[e + E.HP], A[e + E.HPM]); for (let s = 0; s < 6; s++) setC(q.p[s], partCls(A, M, q.i, s)); if (q.g) { const g = `scaleX(${(S[e + E.GAU] / 100).toFixed(2)})`; if (q.gt !== g) { q.gt = g; q.g.style.transform = g; } } }
 // ボスの札（HPと、こわせる部位）
@@ -157,7 +157,7 @@ function drawBos(q, A) { const e = ent(MAXP); hpBar(q, A[e + E.HP], A[e + E.HPM]
 class FightHud {
   constructor(f) {
     this.f = f; const M = f.M, me = f.me; this.root = el('<div style="position:absolute;inset:0"></div>'); HUD.append(this.root); this.many = M.n > 2 || M.boss;
-    const pl = (i, c) => mkPl(this.root, i, f.who[i].name, c);
+    const pl = (i, c) => mkPl(this.root, i, f.who[i].name, c, f.o.rt ? f.o.rt[i] : null); // rt＝ランク戦の時の、2人のレート
     this.ps = []; if (me >= 0) this.ps.push(pl(me, 'me')); if (!this.many) this.ps.push(pl(me === 0 ? 1 : 0, 'op rv'));
     this.tm = el('<div class="tm"><span></span><small></small></div>'); this.root.append(this.tm); this.net = el('<div class="net"></div>'); this.root.append(this.net); this.lb = [];
     if (this.many) { this.ls = el(`<div class="ls ${M.n > 6 ? 'cp' : ''}"></div>`); this.root.append(this.ls); for (let i = 0; i < M.n; i++) { if (i === me) continue; const q = f.who[i], t = M.teams ? (M.team[i] === M.team[me] ? '#8dff9a' : '#ff9a85') : '#fff', d = el(`<div class="lp"><span style="color:${t}">${esc(q.name)}</span><div class="hp"><i></i></div><div class="d"><i></i><i></i><i></i><i></i><i></i><i></i></div></div>`); this.ls.append(d); const l = el(`<div class="lbl" style="color:${t}">${esc(q.name)}</div>`); FXL.append(l); this.lb.push({ i, d, hp: $('.hp', d), a: $('.hp i', d), p: $$('.d i', d), l }); } }
@@ -184,7 +184,7 @@ export class Fight {
   // o = { cfg, who:[{name,a,b}], me, cpus:{番号:強さ}, role:'local'|'host'|'guest', send, peers:{番号:ID}, rtt, onEnd(結果), end(抜ける時) }
   constructor(o) {
     this.o = o; const M = (this.M = makeMatch(o.cfg)), S = initState(M); this.who = o.who; this.me = o.me == null ? 0 : o.me; this.role = o.role || 'local'; this.stage = o.cfg.stage || 0;
-    const bs = o.cfg.boss, w = (this.w = V.arenaWorld(this.stage, M.floor.r, !!bs)); w.snd = (n, v) => audio.se(n, v); w.num = (x, y, z, t, c) => popText(w, x, y, z, t, c);
+    const bs = o.cfg.boss, w = (this.w = V.arenaWorld(this.stage, M.floor.r, !!bs)); w.snd = (n, v, p) => audio.se(n, v, p); w.num = (x, y, z, t, c) => popText(w, x, y, z, t, c);
     this.view = new V.SimView(w, M, S, o.who, { me: this.me, hooks: this.hooks() }); this.view.arena = new V.Arena(w, this.stage, M.floor, bs ? { boss: true, cols: M.cols } : {}); this.cam = new V.FightCam(this.view, o.camOpt || {});
     this.cpu = {}; for (const i in o.cpus || {}) this.cpu[i] = makeCpu(o.cpus[i], (M.seed * 31 + i * 7 + 3) | 0);
     if (this.role === 'guest') this.cl = new Client(M, S, this.me, { now, rtt: o.rtt || 60, send: (b) => o.send(null, b) }); else this.host = new Host(M, S, { now, remote: o.peers || {}, delay: this.role === 'host' ? 2 : 0, send: (id, b, st) => o.send(id, b, st) });
@@ -277,7 +277,7 @@ const SLOT_ORD = [0, 1, 2, 3, 4, 5];
 export class Builder {
   // o = { inv:()=>[{k,i,p}], robo:[k|null x6], col:[a,b], buddy, save(robo,col), back(), title, extra }
   constructor(o) {
-    this.o = o; this.sel = o.sel || 2; this.robo = o.robo.slice(); this.col = o.col.slice(); this.tab = 'part'; const w = (this.w = new V.World({ sky: ['#6b4a33', '#8a6242', '#3d2616'], sky2: {}, light: { sky: '#fff4e0', ground: '#8a6a4a', hemi: 1.5, sun: '#fff1d6', power: 2.8, dir: [-0.5, 1, 0.8], range: 3 }, fov: 32, marks: 4, max: 300 })); w.snd = (n, v) => audio.se(n, v);
+    this.o = o; this.sel = o.sel || 2; this.robo = o.robo.slice(); this.col = o.col.slice(); this.tab = 'part'; const w = (this.w = new V.World({ sky: ['#6b4a33', '#8a6242', '#3d2616'], sky2: {}, light: { sky: '#fff4e0', ground: '#8a6a4a', hemi: 1.5, sun: '#fff1d6', power: 2.8, dir: [-0.5, 1, 0.8], range: 3 }, fov: 32, marks: 4, max: 300 })); w.snd = (n, v, p) => audio.se(n, v, p);
     const T = V.THREE, base = new T.Mesh(new T.CylinderGeometry(1.35, 1.5, 0.22, 40), new T.MeshStandardMaterial({ map: V.tileTex('steel', '#d8c6ac'), roughness: 0.7 })); base.position.y = -0.11; base.receiveShadow = true; base.userData.own = base.userData.ownMat = true; const fl = new T.Mesh(new T.CircleGeometry(16, 40).rotateX(-Math.PI / 2), new T.MeshStandardMaterial({ map: V.tileTex('wooddk'), roughness: 0.95 })); fl.position.y = -0.22; fl.receiveShadow = true; fl.userData.own = fl.userData.ownMat = true; w.scene.add(base, fl);
     this.rb = new V.Robot({ parts: this.parts(), a: this.col[0], b: this.col[1] }); w.scene.add(this.rb.root); this.yaw = 0.35; this.vy = 0; this.st = { spd: 0, y: 0, cd: [0, 0, 0, 0, 0, 0] }; this.drag = null; this.pt = 0;
     this.dn = (e) => { if (e.target.closest('.panel,.b,.pt,.tab,.sw')) return; this.drag = { id: e.pointerId, x: e.clientX }; }; this.mvf = (e) => { if (this.drag && this.drag.id === e.pointerId) { const d = (e.clientX - this.drag.x) * 0.011; this.yaw += d; this.vy = d * 40; this.drag.x = e.clientX; } }; this.upf = () => { this.drag = null; }; addEventListener('pointerdown', this.dn); addEventListener('pointermove', this.mvf); addEventListener('pointerup', this.upf); this.draw();

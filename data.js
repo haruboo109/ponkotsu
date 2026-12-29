@@ -5,9 +5,9 @@
 //  このファイルはブラウザの機能を使わない（Node.js でも読める）
 // ============================================================
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.2.0';
 // 3Dのファイルの大きさと、中身のしるし。この端末にしまってある物がこれと同じなら、ネットから読まない（tests/glb.py が書く。手では直さない）
-export const FILES = { 'area1.glb': [1258800, '1e9340597ea0490c'], 'area2.glb': [3114260, '94d0c50c483a45d1'], 'foes.glb': [1783000, '9dd222d51db48ad1'], 'parts.glb': [5073488, '3fc7b0aed6e94f6c'], 'plaza.glb': [1962128, '398e84d669200678'] };
+export const FILES = { 'area1.glb': [1258800, '1e9340597ea0490c'], 'area2.glb': [7385184, '940431b7a51dc178'], 'foes.glb': [2333820, 'ab9b921d9a057082'], 'parts.glb': [6017120, 'e04a0e2450f4f5b7'], 'plaza.glb': [3138964, '7ecd142747b6764d'] };
 export const TPS = 60; // 対戦の計算は1秒60回
 
 // ---------- 部位 ----------
@@ -51,6 +51,8 @@ export const TYPES = {
   roll: { name: '転がり', zone: 'body', move: 0, low: true, gauge: 75, plus7: '必要なゲージが30減る' },
   wind: { name: 'ゼンマイ', zone: 'body', move: 0.35, plus7: '速く動ける時間が1.3倍になる' },
   mine: { name: 'しかけ箱', zone: 'legs', move: 0.35, plus7: '1つの箱が2回はねる' },
+  keys: { name: '鍵盤', zone: 'legs', move: 0.1, gauge: 100, plus7: '必要なゲージが30減る' },
+  organ: { name: '長押し音波', zone: 'body', move: 0.3, plus7: 'はじめから遠くまで届く' },
   passive: { name: '常時', zone: 'body', move: 1, plus7: '効果が1.3倍になる' },
   tackle: { name: '体当たり', zone: 'body', move: 0.3, lunge: 0.9 },
 };
@@ -64,7 +66,7 @@ export const AREAS = [
   { id: 2, key: 'kouji', name: '工事現場', full: '止まった工事現場', open: true, boss: 'crane', color: '#ffc933', file: 'area2' },
   { id: 3, key: 'gakkou', name: '学校', full: '夜の校舎', open: true, boss: 'anatomy', color: '#6f8cff', file: 'area2' },
   { id: 4, key: 'omocha', name: 'おもちゃ', full: 'おもちゃの国', open: true, boss: 'general', color: '#ff6fa3', file: 'area2', v: 2 },
-  { id: 5, key: 'gakki', name: '楽器', full: '楽器の森', open: false, color: '#b07cff' },
+  { id: 5, key: 'gakki', name: '楽器', full: '楽器の森', open: true, boss: 'piano', color: '#b07cff', file: 'area2', v: 3 },
   { id: 6, key: 'wafuu', name: '和風', full: '和風の庭', open: false, color: '#e8574a' },
   { id: 7, key: 'yuuenchi', name: '遊園地', full: 'さびた遊園地', open: false, color: '#ff9ad5' },
   { id: 8, key: 'uchuu', name: '宇宙', full: '宇宙ゴミ基地', open: false, color: '#58d5ff' },
@@ -129,6 +131,16 @@ P(45, 'om_rc', '暴走リモコンカーの足', 4, K_LEGS, 2, 140, 16, 'dash', 
 P(46, 'om_key', '大将軍のゼンマイ', 4, K_BACK, 2, 170, 20, 'wind', [20, 0, 6], 0, 0, 0, 0, 8, { fast: 6, fastMul: 1.35, slow: 2, slowMul: 0.85, boss: true }, '巻くと6秒、足も技の待ちも速くなる。そのあと2秒おそい');
 P(47, 'om_jack', '王様のびっくり箱', 4, K_BACK, 3, 150, 18, 'mine', [14, 0, 12], 105, 4.8, 2.1, 180, 7, { near: 1.25, arm: 0.6, life: 10 }, '箱を置く。近づいた相手を、王様がはね飛ばす');
 
+// 楽器
+P(50, 'mu_castanet', 'カスタネットの手', 5, K_ARM, 0, 115, 11, 'combo', [9, 4, 12], 28, 0.7, 1.15, 50, 0, { push3: 1.8, rally: 60 }, '続けて当てるほど、リズムに乗って速くなる');
+P(51, 'mu_drum', 'たいこの胴体', 5, K_BODY, 0, 270, 28, 'passive', null, 0, 0, 0, 0, 0, { drum: 2.2, drumDmg: 16, drumPush: 2.8, drumWait: 4 }, '強くなぐられると「ドン！」と鳴って、まわりを押し返す');
+P(52, 'mu_accordion', 'アコーディオンの足', 5, K_LEGS, 0, 140, 14, 'dash', [8, 26, 8], 37, 2.3, 0.25, 60, 1.4, { dist: 3.9, jump: 1.0, move: 1.02, back: 1 }, '体当たりしたあと、もとの場所へもどってくる');
+P(53, 'mu_trumpet', 'ラッパの大砲', 5, K_ARM, 1, 125, 15, 'shot', [15, 0, 17], 44, 3.0, 9.5, 0, 2.4, { n: 1, spd: 9.5, size: 0.3, grow: 0.02 }, '進むほど大きくなる、音の玉を撃つ');
+P(54, 'mu_cymbal', 'シンバルの盾', 5, K_BACK, 1, 112, 17, 'shield', null, 0, 0, 0, 0, 1.6, { max: 1.2, push: 0.25, body: 0.14, part: 1.0, parry: 12 }, '当たる直前に出すと、弾をはね返し、なぐった相手をひるませる');
+P(55, 'mu_guitar', 'エレキギターの斧', 5, K_ARM, 2, 160, 24, 'heavy', [18, 6, 19], 80, 2.4, 1.9, 80, 1.3, { volt: 3, voltMul: 1.3, voltR: 2.8, stun: 34 }, '広くなぎ払う。3回当てると、次の1回に電気が走る');
+P(56, 'mu_piano', '夜鳴きピアノの頭', 5, K_HEAD, 2, 150, 16, 'keys', [22, 6, 24], 36, 1.7, 7.5, 0, 0, { rows: 5, gap: 7, wide: 1.5, last: 4.5, boss: true }, '必殺。前の床が大きな鍵盤になって、順番にふき上がる');
+P(57, 'mu_organ', '幻のパイプオルガン', 5, K_BACK, 3, 160, 22, 'organ', [14, 180, 18], 24, 0.8, 10.5, 26, 5, { every: 12, near: 2.8, far: 0.75, stun: 9 }, '押している間ひき続ける。長くひくほど、音が遠くまで届く');
+
 // 変なパーツ（ガチャだけで手に入る）
 P(110, 'hn_pickle', '漬物石の胴体', AREA_HEN, K_BODY, 0, 220, 75, 'passive', null, 0, 0, 0, 0, 0, { hpMul: 1.5 }, '本体HP1.5倍。重くておそい');
 P(111, 'hn_shoes', 'あべこべ靴', AREA_HEN, K_LEGS, 0, 130, 10, 'dash', [8, 13, 8], 30, 2, 0.25, 60, 1.0, { dist: 3.7, jump: 1.0, move: 1.3, mirror: true }, '左右の操作が逆。とても速い');
@@ -148,13 +160,13 @@ P(121, 'hn_megaphone', '天の声の拡声器', AREA_HEN, K_HEAD, 3, 150, 15, 'r
 
 export const CARDBOARD = [1, 2, 3, 3, 4, 5]; // 部位ごとの段ボールの番号
 export const TACKLE = { id: 0, key: 'tackle', name: '体当たり', type: 'tackle', f: [10, 6, 16], dmg: 20, push: 1, reach: 0.5, ang: 60, cd: 0.6, sp: {}, rar: 0, area: 0, kind: -1 };
-export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 44種
+export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 52種
 export const partByKey = (k) => PARTS.find((p) => p && p.key === k);
 
 // ---------- 敵 ----------
-// how=動き方（新しいエリアの敵も、この7つから選べば数字だけで作れる）
+// how=動き方（新しいエリアの敵も、この8つから選べば数字だけで作れる）
 //   bite=くねって近づき飛びつく  shoot=離れて撃つ  suck=吸い寄せて体当たり  rush=まっすぐ突進
-//   bomb=転がってきて爆発  drop=空から落とす  lob=投げた物が床に残る
+//   bomb=転がってきて爆発  drop=空から落とす  lob=投げた物が床に残る  drum=たたいて、広がる輪を出す（ジャンプでよける）
 // hp=体力 atk=攻撃 push=押す力 r=半径 w=重さ spd=近づく速さ st=[構え,攻撃,休み](コマ) at=攻撃を始める体のすき間(m)
 // keep=[これより近いと下がる,これより遠いと近づく] zone=当たる部位 neji=[最小,最大] fx=撃つ物の3Dモデル
 // 番号：1〜10と、21から（11〜20はボスの番号＝10＋エリアの番号）
@@ -173,6 +185,9 @@ F(10, 'fo_plug', 'よれよれヘビ', 0, 'bite', { hp: 120, atk: 22, push: 1.3,
 F(21, 'fo_mouse', 'ゼンマイねずみ', 4, 'rush', { hp: 250, atk: 37, push: 2.8, r: 0.5, w: 80, spd: 3.8, st: [34, 50, 104], at: 7.5, rush: 8.6, turn: 9, zone: 'legs', neji: [12, 16] }); // 走った後は、ネジが切れて長く休む
 F(22, 'fo_soldier', 'ブリキの兵隊', 4, 'shoot', { hp: 260, atk: 24, push: 1, r: 0.5, w: 95, spd: 2.5, st: [34, 40, 82], at: 8.5, keep: [4.5, 7.5], n: 3, gap: 14, shot: [11, 10.5, 0.3], zone: 'body', neji: [12, 16], fx: 'fx_cork' });
 F(23, 'fo_bear', 'だきつきグマ', 4, 'suck', { hp: 310, atk: 41, push: 3.2, r: 0.65, w: 130, spd: 2.6, st: [26, 92, 68], at: 4.8, suck: [58, 6.2, 42, 2.9], rush: 9, zone: 'body', neji: [13, 17] });
+F(24, 'fo_maraca', 'マラカスヘビ', 5, 'bite', { hp: 300, atk: 32, push: 1.6, r: 0.5, w: 90, spd: 3.9, st: [26, 16, 54], at: 2.8, go: 3.9, zone: 'legs', neji: [13, 17] });
+F(25, 'fo_rappa', 'ラッパ草', 5, 'shoot', { hp: 285, atk: 18, push: 1.6, r: 0.5, w: 100, spd: 2.5, st: [34, 26, 80], at: 8.5, keep: [4.2, 7.2], n: 2, gap: 20, fan: [-15, 0, 15], shot: [9.5, 10, 0.34], zone: 'body', neji: [13, 17], fx: 'fx_note' });
+F(26, 'fo_tanuki', '太鼓ダヌキ', 5, 'drum', { hp: 345, atk: 22, push: 2.6, r: 0.65, w: 150, spd: 2.7, st: [36, 30, 76], at: 2.6, n: 2, gap: 26, life: 27, zone: 'legs', neji: [14, 18] });
 export const foesOf = (a) => FOES.filter((q) => q && q.area === a);
 
 // ---------- ボス ----------
@@ -192,10 +207,15 @@ BOSS[14] = { id: 14, ai: 'general', down: 1.5, body: 0.42, key: 'bo_general', na
   neji: { max: 10500, use: [6, 10, 10, 6, 18], back: 9, stop: 300, wind: 60 }, // 背中のネジ：use=1コマに減る数（歩く、技1〜4） back=背中に当てた時に減る数（ダメージ1につき） stop=止まるコマ wind=巻き直すコマ
   march: { up: 32, gap: 24, n: 4, v: 6.5, rec: 40, reach: 0.6, dmg: 20, push: 2.6, life: 58, dmg2: 19 }, saber: { up: 40, on: 12, gap: 36, rec: 42, reach: 2.4, dmg: 38, push: 4.5 },
   cork: { up: 38, gap: 20, n: 3, rec: 46, v: 13, life: 70, r: 0.45, dmg: 25, push: 2.4 }, rush: { up: 36, on: 46, rec: 48, v: 10.5, reach: 0.35, ang: 75, dmg: 36, push: 4.5 } };
+BOSS[15] = { id: 15, ai: 'piano', down: 1.5, body: 0.4, key: 'bo_piano', name: '夜鳴きピアノ', area: 5, fx: 'fx_note', hp: 5400, r: 1.45, spd: 2.1, turn: 24, wait: [28, 54], parts: [500, 500, 440, 0], pn: ['右のしょく台', '左のしょく台', 'メトロノーム', ''], prize: 58,
+  song: { up: 34, gap: 24, n: 5, fall: 52, w: 1, dmg: 32, push: 3, rec: 34, open: 230 }, // 曲：光った鍵盤（はば2m）から、音波が出る。w=はばの半分
+  lid: { up: 34, rec: 42, reach: 2.5, ang: 68, dmg: 36, push: 4.5 }, pedal: { up: 34, gap: 30, n: 2, rec: 42, life: 66, dmg: 20, push: 2.4 },
+  notes: { up: 32, gap: 22, n: 3, rec: 44, v: 11, life: 80, r: 0.4, dmg: 22, push: 1.8 }, slide: { up: 34, on: 44, rec: 46, v: 11, reach: 0.35, ang: 75, dmg: 36, push: 4.5 } };
 BOSS[11].hint = '「吸いこみ」にたえると、扉が開いて弱点が出る！';
 BOSS[12].hint = '鉄球を柱にぶつけさせると、親方がのびる！';
 BOSS[13].hint = '3回つづけて走ったあとは、つかれている。落とした部品は拾って使える！';
 BOSS[14].hint = '動くほど、背中のネジがゆるむ。切れると5秒止まる！ 背中をねらおう！';
+BOSS[15].hint = '光った鍵盤から音波が出る！ ひき終わると、ふたが開いて弱点が出る！';
 export const bossOf = (a) => BOSS.find((q) => q && q.area === a);
 // 設計図（ボスをはじめて倒すと1枚もらえる。10枚で「天下一のロボ」の絵が完成する）
 // name=ロボのどこ  d=線の絵（たて520 よこ400）  say=書いてある言葉  note=読んだ時の気持ち
@@ -205,7 +225,7 @@ export const PLAN = [
   { name: '右うで', d: 'M134 198L70 250l9 13 61-47z M124 212l-13 6-1 13-14 2-3 13 M66 256h16v52H66z M74 308v10 M74 318a14 14 0 1 1-14 14', say: '右うでは、あのクレーン。\nこの島の家は、ぜんぶ こいつが建てた。', note: '冷蔵庫も、クレーンも……。\n捨てられたんじゃなくて、だれかが集めていた？' },
   { name: '足', d: 'M150 328h40l-6 116h-28z M210 328h40l-6 116h-28z M160 346c8 24 8 56 2 88 M179 346c-6 24-6 56-2 88 M220 346c8 24 8 56 2 88 M239 346c-6 24-6 56-2 88', say: '足は、理科室のあいつ。\nだれよりも速く、かけつけられるように。', note: 'わかってきた。島のガラクタはぜんぶ、\n「天下一のロボ」の材料だったんだ。\nじゃあ、きみのそのコアは……？' },
   { name: '頭', d: 'M160 108a40 40 0 0 1 80 0v34a12 12 0 0 1-12 12h-56a12 12 0 0 1-12-12z M175 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M207 118a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M184 142h32', say: '頭は、ゼンマイの大将軍。\nだれよりも たくさん、遊んでもらった やつだから。', note: '「遊んでもらった」……？\nよく見ると、線がガタガタで、字も大きい。\nこれを書いたのは、もしかして、子ども……？' },
-  { name: '左うで', d: 'M266 198l64 52-9 13-61-47z M318 256h16v34l18 38h-52l18-38z', say: '', note: '' },
+  { name: '左うで', d: 'M266 198l64 52-9 13-61-47z M318 256h16v34l18 38h-52l18-38z', say: '左うでは、ラッパにする。\nまいごになっても、音で見つけられるように。', note: 'うらに、小さな字で書いてある。\n「いっしょに つくろうね」\n……ひとりで書いた設計図じゃ、ないんだ。' },
   { name: '背中', d: 'M150 184V60h-46v72h46 M250 184V60h46v72h-46', say: '', note: '' },
   { name: 'かた', d: 'M112 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M134 174v44 M112 196h44 M244 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M266 174v44 M244 196h44', say: '', note: '' },
   { name: 'コア', d: 'M200 262l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z', say: '', note: '' },
@@ -264,6 +284,7 @@ export const STAGES = [
   { id: 1, key: 'kouji', name: '鉄骨やぐら', cut: 2, note: '床が揺れる', sway: 0.7, swayT: 6 },
   { id: 2, key: 'gakkou', name: '夜のろうか', cut: 2, note: '床がすべる', slip: 0.45, slide: 0.888 },
   { id: 3, key: 'omocha', name: 'オルゴールの台', cut: 6, note: '床がゆっくり回る', turn: 1 }, // turn=床の端の速さ 秒速(m)
+  { id: 4, key: 'gakki', name: '木琴の広場', cut: 3, note: '光った板がはねる', xylo: 80, hop: 4.6 }, // xylo=何コマごとに1枚鳴るか hop=はねる速さ 秒速(m)
 ];
 export const stageTag = (s) => `<span class="nb">${s.name.slice(0, s.cut)}<wbr>${s.name.slice(s.cut)}</span>`;
 
@@ -305,7 +326,7 @@ export const RATE_TEXT = { ap: ['80%', '16%', '3.5%', '0.5%'], ga: ['60%', '35%'
 // ---- 確率の表の版 ----
 // エリアを足して公開しても、データベースの中の表は、管理者が［入れ直す］を押すまで前のまま。その間は useTable で前の表に合わせて、前の候補だけで計算する
 //（表と合わない結果を書くと、守りのルールに断られて、ガチャや鑑定が止まってしまう）。足したエリアの門は、表が新しくなったら開く
-export const TABLE_V = 2; // エリアやパーツを足して公開するたびに1ふやす。前の公開は1
+export const TABLE_V = 3; // エリアやパーツを足して公開するたびに1ふやす。前の公開は2
 let table = TABLE_V;
 export const openAreas = (v = table) => AREAS.filter((a) => a && a.open && (a.v || 1) <= v).map((a) => a.id); // 開いているエリアの番号
 const areaParts = (a, r, v) => PART_LIST.filter((p) => p.area === a && p.rar === r && !p.sp.boss && (p.sp.tv || 1) <= v).map((p) => p.id);
