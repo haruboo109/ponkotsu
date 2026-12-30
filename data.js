@@ -5,9 +5,9 @@
 //  このファイルはブラウザの機能を使わない（Node.js でも読める）
 // ============================================================
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 // 3Dのファイルの大きさと、中身のしるし。この端末にしまってある物がこれと同じなら、ネットから読まない（tests/glb.py が書く。手では直さない）
-export const FILES = { 'area1.glb': [544992, '89bca1adf72103aa'], 'area2.glb': [5425514, '50fe43d96f38d741'], 'foes.glb': [1501047, '034d24bdc957c39a'], 'parts.glb': [3924238, '7a64271637ca6ce2'], 'plaza.glb': [1378899, 'b4f7a6c1ca55f019'] };
+export const FILES = { 'area1.glb': [544992, '89bca1adf72103aa'], 'area2.glb': [6856812, '5a34482c0ac768dc'], 'foes.glb': [1692495, '7ede5275954dad15'], 'parts.glb': [4452693, 'f6f3075b9bf987df'], 'plaza.glb': [1500177, '0694938827ba3c7a'] };
 export const TPS = 60; // 対戦の計算は1秒60回
 
 // ---------- 部位 ----------
@@ -61,6 +61,11 @@ export const TYPES = {
   decoy: { name: 'にせ者', zone: 'body', move: 0.1, gauge: 80, cut7: 20, plus7: '必要なゲージが20減る' }, // cut7=+7で減る量（書かなければ30）
   orbit: { name: '回る木馬', zone: 'body', move: 0.45, plus7: '木馬の回る時間が1.3倍になる' },
   lift: { name: '持ち上げ', zone: 'arm', move: 0.1, lunge: 0.5, plus7: 'もう1周まわして、強く落とす' },
+  jam: { name: '混線', zone: 'head', move: 0.15, gauge: 90, cut7: 20, plus7: '必要なゲージが20減る' },
+  boost: { name: '噴射', zone: 'body', move: 0, plus7: '後ろの炎が1.6倍長くなる' },
+  hole: { name: '黒い玉', zone: 'body', move: 0.35, plus7: '吸いよせる広さが1.3倍になる' },
+  laser: { name: '空の光', zone: 'head', move: 0.3, plus7: '光の柱が1.3倍ふとくなる' },
+  panel: { name: 'ため撃ち', zone: 'body', move: 0.35, plus7: '光線が1.4倍ふとくなる' },
   passive: { name: '常時', zone: 'body', move: 1, plus7: '効果が1.3倍になる' },
   tackle: { name: '体当たり', zone: 'body', move: 0.3, lunge: 0.9 },
 };
@@ -77,7 +82,7 @@ export const AREAS = [
   { id: 5, key: 'gakki', name: '楽器', full: '楽器の森', open: true, boss: 'piano', color: '#b07cff', file: 'area2', v: 3 },
   { id: 6, key: 'wafuu', name: '和風', full: '和風の庭', open: true, boss: 'musha', color: '#e8574a', file: 'area2', v: 4 },
   { id: 7, key: 'yuuenchi', name: '遊園地', full: 'さびた遊園地', open: true, boss: 'merry', color: '#ff9ad5', file: 'area2', v: 5 },
-  { id: 8, key: 'uchuu', name: '宇宙', full: '宇宙ゴミ基地', open: false, color: '#58d5ff' },
+  { id: 8, key: 'uchuu', name: '宇宙', full: '宇宙ゴミ基地', open: true, boss: 'sat', color: '#58d5ff', file: 'area2', v: 6 },
   { id: 9, key: 'umi', name: '海', full: '沈んだ港', open: false, color: '#2fb6b0' },
   { id: 10, key: 'tabemono', name: '食べ物', full: '食べ物工場', open: false, color: '#ffa94d' },
 ];
@@ -113,7 +118,7 @@ P(17, 'kd_rice', '黄金の炊飯器', 1, K_HEAD, 3, 160, 15, 'beam', [24, 10, 2
 P(20, 'kj_scoop', 'スコップの腕', 2, K_ARM, 0, 130, 14, 'combo', [9, 4, 13], 30, 0.8, 1.4, 50, 0, { push3: 2.0 }, '少し長く届く連打');
 P(21, 'kj_cone', '三角コーンの頭', 2, K_HEAD, 0, 130, 10, 'headbutt', [16, 6, 24], 85, 3.8, 1.0, 30, 0, { lunge: 3.6 }, '必殺。遠くまで突っこむ');
 P(22, 'kj_boots', '安全ブーツの足', 2, K_LEGS, 0, 170, 24, 'dash', [10, 13, 8], 42, 2.8, 0.25, 60, 1.8, { dist: 3.3, jump: 1.0, move: 0.95 }, '重い体当たり');
-P(23, 'kj_drill', 'ドリルの腕', 2, K_ARM, 1, 160, 20, 'drill', [12, 30, 18], 18, 1.5, 1.2, 35, 2.5, { hits: 6, partMul: 1.5 }, '6回当たる。パーツには1.5倍');
+P(23, 'kj_drill', 'ドリルの腕', 2, K_ARM, 1, 160, 20, 'drill', [12, 30, 18], 20, 1.5, 1.2, 35, 2.5, { hits: 6, partMul: 1.5 }, '6回当たる。パーツには1.5倍');
 P(24, 'kj_mixer', 'ミキサー車の胴体', 2, K_BODY, 1, 280, 40, 'passive', null, 0, 0, 0, 0, 0, { regen: 14, regenWait: 2.5 }, '攻撃を受けないと、全パーツが直っていく');
 P(25, 'kj_ball', '鉄球の腕', 2, K_ARM, 2, 180, 30, 'heavy', [20, 6, 20], 105, 4.5, 2.0, 70, 1.4, {}, '横に広くなぎ払う');
 P(26, 'kj_hook', '親方のフック', 2, K_BACK, 2, 140, 22, 'hook', [14, 6, 18], 40, 0, 8, 10, 4.5, { stun: 28, boss: true }, '当たると引き寄せて動けなくする');
@@ -169,6 +174,16 @@ P(75, 'yu_coaster', 'コースターの足', 7, K_LEGS, 2, 135, 15, 'dash', [10,
 P(76, 'yu_horse', 'メリーゴーランドの木馬', 7, K_BACK, 2, 155, 22, 'orbit', [16, 0, 8], 17, 2.4, 1.45, 180, 8.5, { time: 3.2, every: 20, boss: true }, '木馬が4頭、まわりを回って、近づいた相手をはね飛ばす');
 P(77, 'yu_wheel', '真夜中の観覧車', 7, K_ARM, 3, 165, 24, 'lift', [16, 5, 18], 110, 3.4, 1.9, 40, 2.4, { tip: 0.15, carry: 46, high: 3.2, far: 2.1, loop: 2.4 }, '前の相手をゴンドラに乗せて、ぐるっと高く運んで、後ろへ落とす');
 
+// 宇宙
+P(80, 'uc_antenna', 'アンテナの頭', 8, K_HEAD, 0, 125, 10, 'jam', [16, 8, 22], 62, 2.0, 7, 32, 0, { jam: 2 }, '必殺。前へ「ザザーッ」と電波。当たった相手は、少しの間、技が使えない');
+P(81, 'uc_glove', '重力手ぶくろの腕', 8, K_ARM, 0, 115, 11, 'combo', [9, 4, 11], 27, 0.8, 1.15, 50, 0, { push3: 2.0, grav: 40 }, 'なぐった相手が、ふわっとうく。ういている間は、遠くへ飛ばされる');
+P(82, 'uc_magnet', '磁石ぐつ', 8, K_LEGS, 0, 150, 20, 'dash', [8, 13, 8], 34, 2.2, 0.25, 60, 1.5, { dist: 3.8, jump: 0.95, move: 0.98, stick: 1 }, 'ダッシュの後の1秒、床にくっついて、ほとんど飛ばされない');
+P(83, 'uc_booster', 'ブースターの背中', 8, K_BACK, 1, 130, 15, 'boost', [5, 16, 8], 40, 2.6, 1.7, 55, 3.9, { dist: 5.4 }, '好きな向きへ一気に飛ぶ。空中でも使える。後ろの炎に当たると熱い');
+P(84, 'uc_hole', 'ブラックホールのゴミ箱', 8, K_ARM, 1, 130, 16, 'hole', [12, 0, 14], 58, 3, 7.5, 0, 3.4, { spd: 7, size: 0.4, time: 1.5, pull: 3.2, v: 4.4, core: 1, blast: 1.6 }, '黒い玉が止まった所で、相手と弾と、落ちたパーツを吸いよせる');
+P(85, 'uc_laser', 'レーザー衛星', 8, K_ARM, 2, 135, 19, 'laser', [16, 4, 14], 11, 0, 9, 0, 5.5, { wait: 0.6, time: 3, spd: 3.3, r: 0.85, every: 10 }, '空から光の柱が落ちて、3秒、相手を追いかける。走れば、にげられる');
+P(86, 'uc_panel', '迷子の衛星のパネル', 8, K_BACK, 2, 155, 20, 'panel', [7, 90, 10], 126, 3.6, 9.5, 6, 3.2, { low: 0.4, gain: 25, fill: 3, boss: true }, '押している間、光をためる。前から来た弾も吸う。はなすと、太い光線');
+P(87, 'uc_meteor', '流れ星の胴体', 8, K_BODY, 3, 330, 36, 'passive', null, 0, 0, 0, 0, 0, { star: 5, starDmg: 62, starPush: 2.6, starR: 1.5, starT: 0.6 }, '攻撃を5回当てるごとに、空から流れ星が、相手に落ちる');
+
 // 変なパーツ（ガチャだけで手に入る）
 P(110, 'hn_pickle', '漬物石の胴体', AREA_HEN, K_BODY, 0, 220, 75, 'passive', null, 0, 0, 0, 0, 0, { hpMul: 1.5 }, '本体HP1.5倍。重くておそい');
 P(111, 'hn_shoes', 'あべこべ靴', AREA_HEN, K_LEGS, 0, 130, 10, 'dash', [8, 13, 8], 30, 2, 0.25, 60, 1.0, { dist: 3.7, jump: 1.0, move: 1.3, mirror: true }, '左右の操作が逆。とても速い');
@@ -188,14 +203,14 @@ P(121, 'hn_megaphone', '天の声の拡声器', AREA_HEN, K_HEAD, 3, 150, 15, 'r
 
 export const CARDBOARD = [1, 2, 3, 3, 4, 5]; // 部位ごとの段ボールの番号
 export const TACKLE = { id: 0, key: 'tackle', name: '体当たり', type: 'tackle', f: [10, 6, 16], dmg: 20, push: 1, reach: 0.5, ang: 60, cd: 0.6, sp: {}, rar: 0, area: 0, kind: -1 };
-export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 68種
+export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 76種
 export const partByKey = (k) => PARTS.find((p) => p && p.key === k);
 
 // ---------- 敵 ----------
-// how=動き方（新しいエリアの敵も、この9つから選べば数字だけで作れる）
+// how=動き方（新しいエリアの敵も、この11から選べば数字だけで作れる）
 //   bite=くねって近づき飛びつく  shoot=離れて撃つ  suck=吸い寄せて体当たり  rush=まっすぐ突進
 //   bomb=転がってきて爆発  drop=空から落とす  lob=投げた物が床に残る  drum=たたいて、広がる輪を出す（ジャンプでよける）
-//   toss=山なりに、いくつもばらまく
+//   toss=山なりに、いくつもばらまく  dive=とび上がって、印の所へ落ちてくる（ring があれば、着地で輪が広がる）  beam=赤い線でねらって、まっすぐの光線
 //   どの動き方にも足せる物：guard=[度] 休んでいる時のほかは、前からの攻撃をはじく（後ろへ回る） tr=近づく時の向きの変わる速さ hot=床に残った物が熱い（1回のダメージ） bounce=突進が、壁で何回はね返るか
 // hp=体力 atk=攻撃 push=押す力 r=半径 w=重さ spd=近づく速さ st=[構え,攻撃,休み](コマ) at=攻撃を始める体のすき間(m)
 // keep=[これより近いと下がる,これより遠いと近づく] zone=当たる部位 neji=[最小,最大] fx=撃つ物の3Dモデル
@@ -224,6 +239,9 @@ F(29, 'fo_chahako', '茶運び人形', 6, 'lob', { hp: 320, atk: 27, push: 1.6, 
 F(30, 'fo_kart', '暴走ゴーカート', 7, 'rush', { hp: 340, atk: 37, push: 3.2, r: 0.6, w: 150, spd: 3.4, st: [36, 92, 92], at: 8, rush: 9.4, turn: 5, zone: 'legs', neji: [16, 21], bounce: 3 }); // 壁に当たると、はね返って走り続ける。3回はねると目を回す
 F(31, 'fo_fusen', 'はぐれ風船', 7, 'bomb', { hp: 210, atk: 38, push: 6, r: 0.5, w: 45, spd: 3.3, fly: 1.0, st: [44, 1, 0], at: 1.0, blast: 2.5, zone: 'body', neji: [15, 19] }); // 近くで われて、まわりを飛ばす
 F(32, 'fo_corn', 'ポップコーン屋台', 7, 'toss', { hp: 350, atk: 27, push: 1.4, r: 0.62, w: 160, spd: 2.4, st: [32, 34, 86], at: 7.5, keep: [3.6, 6.6], n: 6, gap: 4, fall: [40, 0.95], zone: 'head', neji: [16, 21], fx: 'fx_popcorn' });
+F(33, 'fo_kan', '空きカンロケット', 8, 'dive', { hp: 420, atk: 58, push: 3, r: 0.5, w: 110, spd: 3.1, st: [30, 60, 80], at: 7.5, keep: [3.5, 6.5], fall: [58, 1.35], high: 7.5, zone: 'head', neji: [16, 20] }); // 落ちた後は、床にささって休む
+F(34, 'fo_bouenkyo', 'ねらいうち望遠鏡', 8, 'beam', { hp: 400, atk: 56, push: 2.4, r: 0.55, w: 130, spd: 2.5, st: [52, 8, 60], at: 9, keep: [5, 8.5], reach: 10.5, zone: 'body', neji: [16, 20] }); // 赤い線は、構えの3分の2から動かない
+F(35, 'fo_uchufuku', 'からっぽの宇宙服', 8, 'dive', { hp: 450, atk: 44, push: 2.4, r: 0.6, w: 90, spd: 2.9, st: [24, 48, 56], at: 6, keep: [2.5, 5.5], fall: [46, 1.2], high: 2.5, ring: [30, 28, 2.2], zone: 'legs', neji: [17, 21] });
 export const foesOf = (a) => FOES.filter((q) => q && q.area === a);
 
 // ---------- ボス ----------
@@ -258,6 +276,13 @@ BOSS[17] = { id: 17, ai: 'merry', down: 1.9, body: 0.42, key: 'bo_merry', name: 
   horse: { up: 34, gap: 20, rec: 44, v: 12, life: 84, r: 0.62, dmg: 22, push: 2.4 }, // 残っている木馬の数だけ飛んでくる
   music: { up: 34, gap: 32, n: 2, rec: 42, life: 72, dmg: 16, push: 2 },
   bulb: { up: 32, gap: 11, n: 5, rec: 44, fall: 48, r: 1.15, dmg: 22, push: 1.8 }, flee: { up: 44, gap: 10, n: 11, step: 47, v: 9.5, life: 96, dmg: 20, push: 2.4, open: 150 } };
+BOSS[18] = { id: 18, ai: 'sat', down: 1.8, body: 0.42, key: 'bo_sat', name: '迷子の人工衛星', area: 8, fx: 'fx_bolt', hp: 5200, r: 1.5, spd: 2.3, turn: 22, wait: [14, 32], parts: [460, 460, 420, 0], pn: ['右のパネル', '左のパネル', 'アンテナ', ''], prize: 100,
+  hover: { y: 3.3, n: 3, far: 0.4, stop: 300, rise: 70 }, // y=ういている高さ(m) n=宇宙ゴミを何回当てると落ちるか far=ういている間に、ほかの攻撃が効く割合 stop=落ちて止まるコマ rise=また浮き上がるまで
+  junk: { up: 34, gap: 18, n: 3, rec: 46, fall: 52, r: 1.3, dmg: 40, push: 2, life: 7, v: 17, back: 90, k: 0.9 }, // 宇宙ゴミ：落ちた後、life秒のこる。なぐると飛んでいって、back＋なぐった強さxk のダメージ
+  ray: { up: 58, lock: 26, rec: 46, l: 7, w: 1.2, dmg: 66, push: 3.4 }, // パネルにためた光を、まっすぐ撃つ。lock=床に線が出てから撃つまで l=長さの半分 w=はばの半分（パネルが1枚こわれるごとに、細くなる）
+  wave: { up: 34, gap: 26, n: 3, rec: 42, life: 72, dmg: 28, push: 2, jam: 70 }, // アンテナの電波の輪。当たると、少しの間、技が使えない
+  bolt: { up: 30, gap: 7, n: 9, rec: 40, fall: 46, r: 0.95, dmg: 34, push: 1.4 },
+  dive: { up: 44, air: 46, high: 5, r: 2.4, dmg: 66, push: 5, open: 150, life: 58, dmg2: 28 } }; // 燃えながら突っこむ（後半だけ）。その後、open コマ止まる
 BOSS[11].hint = '「吸いこみ」にたえると、扉が開いて弱点が出る！';
 BOSS[12].hint = '鉄球を柱にぶつけさせると、親方がのびる！';
 BOSS[13].hint = '3回つづけて走ったあとは、つかれている。落とした部品は拾って使える！';
@@ -265,6 +290,7 @@ BOSS[14].hint = '動くほど、背中のネジがゆるむ。切れると5秒�
 BOSS[15].hint = '光った鍵盤から音波が出る！ ひき終わると、ふたが開いて弱点が出る！';
 BOSS[16].hint = '前は畳でふせがれる！ 横や後ろへ回るか、畳を4枚ともこわそう！';
 BOSS[17].hint = '木馬を4頭ともこわすと、回転が止まる！ 台に乗りこんで、まん中の柱をたたこう！';
+BOSS[18].hint = '高くて とどかない！ 落ちてきた宇宙ゴミをなぐって、衛星にぶつけよう！';
 export const bossOf = (a) => BOSS.find((q) => q && q.area === a);
 // 設計図（ボスをはじめて倒すと1枚もらえる。10枚で「天下一のロボ」の絵が完成する）
 // name=ロボのどこ  d=線の絵（たて520 よこ400）  say=書いてある言葉  note=読んだ時の気持ち
@@ -277,7 +303,7 @@ export const PLAN = [
   { name: '左うで', d: 'M266 198l64 52-9 13-61-47z M318 256h16v34l18 38h-52l18-38z', say: '左うでは、ラッパにする。\nまいごになっても、音で見つけられるように。', note: 'うらに、小さな字で書いてある。\n「いっしょに つくろうね」\n……ひとりで書いた設計図じゃ、ないんだ。' },
   { name: '背中', d: 'M150 184V60h-46v72h46 M250 184V60h46v72h-46', say: '背中は、からくり武者の畳。\nころんでも、いたくないように。', note: 'うらに、きれいな大人の字で書いてある。\n「つかれたら、ここで ひと休み」\n……いっしょに書いていたのは、大人の人だ。' },
   { name: 'かた', d: 'M112 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M134 174v44 M112 196h44 M244 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M266 174v44 M244 196h44', say: 'かたは、メリーゴーランド。\nいつでも、かたぐるまが できるように。', note: 'うらに、くしゃくしゃの きっぷが はってある。\n「おとな 1まい・こども 1まい」\n……ふたりで、ここへ来たんだ。' },
-  { name: 'コア', d: 'M200 262l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z', say: '', note: '' },
+  { name: 'コア', d: 'M200 262l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z', say: 'コアは、星から おちてきた やつ。\nどんなに とおくても、帰ってこられるように。', note: 'この形……きみの むねのコアと、おなじだ！\nうらに、小さな字で書いてある。\n「とおくに いっても、みつけてね」' },
   { name: 'くつ', d: 'M146 450h46v30h-60c0-17 4-23 14-30z M208 450h46c10 7 14 13 14 30h-60z', say: '', note: '' },
   { name: 'かぶと', d: 'M150 94h100c0-44-24-56-50-56s-50 12-50 56z M186 38h28 M200 38V22', say: '', note: '' },
 ];
@@ -336,6 +362,7 @@ export const STAGES = [
   { id: 4, key: 'gakki', name: '木琴の広場', cut: 3, note: '光った板がはねる', xylo: 80, hop: 4.6 }, // xylo=何コマごとに1枚鳴るか hop=はねる速さ 秒速(m)
   { id: 5, key: 'wafuu', name: '風鈴の庭', cut: 3, note: '時々、横風がふく', wind: 2.4, windT: 480, warn: 84, on: 108 }, // wind=風の速さ 秒速(m) windT=何コマごとに吹くか warn=風鈴が鳴ってから吹くまで on=吹いているコマ
   { id: 6, key: 'yuuenchi', name: 'コースター横丁', cut: 5, note: '時々、コースターが通る', coast: 3.2, coastT: 600, warn: 108 }, // coast=はね飛ばす長さ(m) coastT=何コマごとに通るか warn=ベルが鳴ってから来るまで
+  { id: 7, key: 'uchuu', name: '無重力デッキ', cut: 3, note: '時々、重力がへる', grav: 0.45, gravT: 780, warn: 90, on: 270, far: 1.35 }, // grav=へった時の重力の割合 gravT=何コマごとか warn=お知らせから on=へっているコマ far=飛ばされる長さの倍率
 ];
 export const stageTag = (s) => `<span class="nb">${s.name.slice(0, s.cut)}<wbr>${s.name.slice(s.cut)}</span>`;
 
@@ -377,7 +404,7 @@ export const RATE_TEXT = { ap: ['80%', '16%', '3.5%', '0.5%'], ga: ['60%', '35%'
 // ---- 確率の表の版 ----
 // エリアを足して公開しても、データベースの中の表は、管理者が［入れ直す］を押すまで前のまま。その間は useTable で前の表に合わせて、前の候補だけで計算する
 //（表と合わない結果を書くと、守りのルールに断られて、ガチャや鑑定が止まってしまう）。足したエリアの門は、表が新しくなったら開く
-export const TABLE_V = 5; // エリアやパーツを足して公開するたびに1ふやす。前の公開は4
+export const TABLE_V = 6; // エリアやパーツを足して公開するたびに1ふやす。前の公開は5
 let table = TABLE_V;
 export const openAreas = (v = table) => AREAS.filter((a) => a && a.open && (a.v || 1) <= v).map((a) => a.id); // 開いているエリアの番号
 const areaParts = (a, r, v) => PART_LIST.filter((p) => p.area === a && p.rar === r && !p.sp.boss && (p.sp.tv || 1) <= v).map((p) => p.id);

@@ -53,9 +53,9 @@ export const E = {
   CD: 23, SL: 29, // それぞれ6部位ぶん
   DCH: 35, DCT: 36, SLOW: 37, GRD: 38, MWT: 39, MWB: 40, ALM: 41, NOH: 42, TGT: 43,
   LIVE: 44, OUTF: 45, HOW: 46, KILL: 47, BRK: 48, DEALT: 49, AX: 50, AZ: 51, RJ: 52, LAND: 53, LAST: 54,
-  ABO: 55, ARM: 56, CWT: 57, KIND: 58, D0: 59, D1: 60, D2: 61, D3: 62, D4: 63, D5: 64, D6: 65, D7: 66, D8: 67,
+  ABO: 55, ARM: 56, CWT: 57, KIND: 58, D0: 59, D1: 60, D2: 61, D3: 62, D4: 63, D5: 64, D6: 65, D7: 66, D8: 67, D9: 68, D10: 69,
 };
-export const ES = 68;
+export const ES = 70;
 export const BU = { K: 0, O: 1, P: 2, X: 3, Y: 4, Z: 5, VX: 6, VZ: 7, L: 8, D: 9, PU: 10, R: 11, M: 12, F: 13, T: 14, VY: 15, S: 16, E: 17 };
 export const BS = 18, MAXB = 40;
 export const IT = { ST: 0, HP: 1, X: 2, Z: 3, T: 4, N: 5, O: 6 };
@@ -64,7 +64,7 @@ export const OE = H.N, OB = OE + ME * ES, OI = OB + MAXB * BS, OF = OI + MAXI * 
 export const ent = (i) => OE + i * ES;
 
 // 弾の種類
-export const BK = { SHOT: 1, BOOMER: 2, LOB: 3, POOL: 4, TORNADO: 5, WAVE: 6, TRAIL: 7, FOE: 8, FOELOB: 9, FOEZONE: 10, BOX: 11, KEYS: 12, TATAMI: 13, DECOY: 14 };
+export const BK = { SHOT: 1, BOOMER: 2, LOB: 3, POOL: 4, TORNADO: 5, WAVE: 6, TRAIL: 7, FOE: 8, FOELOB: 9, FOEZONE: 10, BOX: 11, KEYS: 12, TATAMI: 13, DECOY: 14, HOLE: 15, SAT: 16, STAR: 17, JUNK: 18 };
 // 負け方
 export const HOW = { RING: 1, HP: 2, TIME: 3, QUIT: 4 };
 // ボタン（ビットの位置 = 部位の番号。1は拾う/こうかん、6は体当たり）
@@ -239,12 +239,15 @@ export const fenceIdx = (x, z) => ((angOf(x, z) * B.fences) / TURN) | 0;
 
 // ---------- 当たりの一時置き場（同時に当たったら両方とも効く） ----------
 const PH = []; let phn = 0;
-for (let i = 0; i < 64; i++) PH.push({ a: 0, t: 0, dmg: 0, push: 0, zone: '', slot: -1, stun: 0, pm: 1, rip: 0, pull: 0, kx: 0, kz: 0, ox: 0, oz: 0, air: false, b: -1, drill: false, soft: false, type: '', slow: 0, thr: 0, id: 0 });
-function addHit() { const h = PH[phn < 63 ? phn++ : 63]; h.stun = 0; h.pm = 1; h.rip = 0; h.pull = 0; h.b = -1; h.drill = false; h.soft = false; h.slow = 0; h.thr = 0; h.air = false; h.slot = -1; return h; }
+for (let i = 0; i < 64; i++) PH.push({ a: 0, t: 0, dmg: 0, push: 0, zone: '', slot: -1, stun: 0, pm: 1, rip: 0, pull: 0, kx: 0, kz: 0, ox: 0, oz: 0, air: false, b: -1, drill: false, soft: false, type: '', slow: 0, thr: 0, id: 0, jam: 0, grav: 0 });
+function addHit() { const h = PH[phn < 63 ? phn++ : 63]; h.stun = 0; h.pm = 1; h.rip = 0; h.pull = 0; h.b = -1; h.drill = false; h.soft = false; h.slow = 0; h.thr = 0; h.air = false; h.slot = -1; h.jam = 0; h.grav = 0; return h; }
 
 // ピエロの「にせ者」：いま置いてある所（人ごとに1つ）。ねらいは、本物より近ければ、にせ者へ向く
-const DECO = new Int32Array(MAXP).fill(-1); let decoN = 0;
-function scanDecoy(S) { if (decoN) DECO.fill(-1); decoN = 0; for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] === BK.DECOY) { DECO[S[b + 1]] = b; decoN++; } } }
+const DECO = new Int32Array(MAXP).fill(-1); let decoN = 0, junkN = 0; // junkN=床にころがっている宇宙ゴミの数（迷子の人工衛星が落とす物。なぐると、衛星へ飛んでいく）
+function scanDecoy(S) { if (decoN) DECO.fill(-1); decoN = 0; junkN = 0; for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] === BK.DECOY) { DECO[S[b + 1]] = b; decoN++; } else if (S[b] === BK.JUNK && !S[b + 14]) junkN++; } }
+const JUNKR = 0.55; // 宇宙ゴミの大きさ
+function junkNear(S, x, z, r) { let best = -1; if (junkN) for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] !== BK.JUNK || S[b + 14]) continue; const d = hyp(S[b + 3] - x, S[b + 5] - z); if (d < r) { r = d; best = b; } } return best; } // いちばん近い宇宙ゴミ
+function hitJunk(S, a, x, z, r, dmg) { let any = false; for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] !== BK.JUNK || S[b + 14] || hyp(S[b + 3] - x, S[b + 5] - z) > r + JUNKR) continue; S[b + 13] |= 1; S[b + 1] = a; S[b + 9] = q1(dmg); any = true; } return any; }
 function decoyFor(S, e, t) { if (!decoN || t < 0 || t >= MAXP) return -1; const b = DECO[t], q = OE + t * ES; return b >= 0 && S[b] === BK.DECOY && hyp(S[b + 3] - S[e + X], S[b + 5] - S[e + Z]) < hyp(S[q + X] - S[e + X], S[q + Z] - S[e + Z]) + 1 ? b : -1; }
 const lure = (S, e, t) => { const c = decoyFor(S, e, t); return c >= 0 ? c + 3 : OE + t * ES; }; // e から見て、t のいる所（弾の3番からの並びは、人の X Y Z VX VY VZ と同じ）
 export const decoyOf = (S, e, t) => { scanDecoy(S); return decoyFor(S, e, t); }; // 画面用：t をねらっている e から見て、だまされる にせ者（無ければ -1）
@@ -271,13 +274,18 @@ function sector(G, S, a, reach, angDeg, dmg, push, zone, slot, type, id, o) {
     const h = addHit(); h.a = a; h.t = t; h.dmg = dmg; h.push = push; h.zone = zone; h.slot = slot; h.type = type; h.id = id;
     h.ox = x; h.oz = z; h.air = y > 0.12;
     const dl = dist > 0.05 ? 1 / dist : 0; h.kx = dl ? dx * dl : fx; h.kz = dl ? dz * dl : fz;
-    if (o) { if (o.stun) h.stun = o.stun; if (o.pm) h.pm = o.pm; if (o.rip) h.rip = o.rip; if (o.pull) h.pull = 1; if (o.drill) h.drill = true; if (o.slow) h.slow = o.slow; if (o.thr) h.thr = 1; if (o.soft) h.soft = true; }
+    if (o) { if (o.stun) h.stun = o.stun; if (o.pm) h.pm = o.pm; if (o.rip) h.rip = o.rip; if (o.pull) h.pull = 1; if (o.drill) h.drill = true; if (o.slow) h.slow = o.slow; if (o.thr) h.thr = 1; if (o.soft) h.soft = true; if (o.jam) h.jam = o.jam; if (o.grav) h.grav = o.grav; }
   }
   if (decoN) for (let t = 0; t < G.n; t++) { // にせ者をなぐった
     const b = DECO[t]; if (b < 0 || S[b] !== BK.DECOY || !foe(G, a, t) || y > 1.6) continue;
     const dx = S[b + 3] - x, dz = S[b + 5] - z, dist = hyp(dx, dz); if (dist - ra - B.radius > reach) continue;
     if (angDeg < 180 && Math.abs(angDiff(angOf(dx, dz), S[e + DIR])) > lim && !(dx * fx + dz * fz > 0 && Math.abs(dx * fz - dz * fx) <= B.radius * 0.8)) continue;
     S[b + 13] |= 1;
+  }
+  if (junkN && a < MAXP && y < 1.6) for (let j = 0; j < MAXB; j++) { // 宇宙ゴミをなぐった
+    const b = OB + j * BS; if (S[b] !== BK.JUNK || S[b + 14]) continue; const dx = S[b + 3] - x, dz = S[b + 5] - z; if (hyp(dx, dz) - ra - JUNKR > reach) continue;
+    if (angDeg < 180 && Math.abs(angDiff(angOf(dx, dz), S[e + DIR])) > lim && !(dx * fx + dz * fz > 0 && Math.abs(dx * fz - dz * fx) <= JUNKR)) continue;
+    S[b + 13] |= 1; S[b + 1] = a; S[b + 9] = q1(dmg);
   }
   return hits;
 }
@@ -322,7 +330,7 @@ function applyHit(G, S, h, f, ev) {
   if (S[q + INV] > 0) { if (ev) ev.push({ k: 'inv', f, a: h.a, t: h.t }); return false; }
   const byP = h.a < MAXP, ea = OE + h.a * ES;
   const slot = zoneSlot(G, S, h, f);
-  let dmg = h.dmg, push = h.push * D[h.t * DS + 2];
+  let dmg = h.dmg, push = h.push * D[h.t * DS + 2]; if (GP !== 1) push *= GP; if (S[q + FLT] > 0) push *= 1.35; if (S[q + STK] > 0) push *= 0.12; // 重力がへっている時・ういている時は遠くへ、磁石ぐつでくっついている時は、ほとんど飛ばされない
   const guard = 1 - D[h.t * DS + 5];
   S[q + NOH] = 0;
   if (byP) { S[ea + GAU] = Math.min(100, S[ea + GAU] + (h.drill || h.soft ? 1 : B.gaugeHit)); S[q + LAST] = h.a; }
@@ -362,7 +370,7 @@ function applyHit(G, S, h, f, ev) {
   const armor = S[q + ACT] > 0 && S[q + ACT] < 7 && isCharge(G, S, q);
   if (!h.soft && !armor) {
     if (h.pull) { // 引き寄せ
-      const dx = S[ea + X] - S[q + X], dz = S[ea + Z] - S[q + Z], d = hyp(dx, dz), go = Math.max(0, d - 1.35);
+      const dx = S[ea + X] - S[q + X], dz = S[ea + Z] - S[q + Z], d = hyp(dx, dz), go = Math.max(0, d - 1.35) * (S[q + STK] > 0 ? 0.2 : 1);
       if (h.thr) { S[q + KX] = 0; S[q + KZ] = 0; knock(S, q, dx / (d || 1), dz / (d || 1), d + 2.2); } // +7: 後ろへ投げる
       else { S[q + KX] = 0; S[q + KZ] = 0; if (d > 0.1) knock(S, q, dx / d, dz / d, go); }
     } else if (push > 0) knock(S, q, h.kx, h.kz, push);
@@ -370,6 +378,8 @@ function applyHit(G, S, h, f, ev) {
     S[q + STUN] = Math.max(S[q + STUN], Math.round((h.stun || (h.push >= B.bigPush ? B.stunBig : B.stun)) * (1 - tg))); if (tg && ev && h.push >= B.bigPush) ev.push({ k: 'daruma', f, t: h.t });
     if (S[q + GLI] === 2) { S[q + GLI] = 0; S[q + BKT] = 0; S[q + VY] = Math.min(S[q + VY], -2.5); if (ev) ev.push({ k: 'popped', f, t: h.t, x: S[q + X], y: S[q + Y], z: S[q + Z] }); } // 風船の背中：われて落ちる
     stopAct(S, q);
+    if (h.jam) { S[q + JAM] = Math.max(S[q + JAM], h.jam); if (ev) ev.push({ k: 'jam', f, a: h.a, t: h.t }); } // 混線：少しの間、技が使えない
+    if (h.grav && S[q + Y] >= 0 && S[q + STK] <= 0) { S[q + FLT] = h.grav; S[q + Y] = Math.max(S[q + Y], 0.02); S[q + VY] = Math.max(S[q + VY], 2.4); if (ev) ev.push({ k: 'lifted', f, a: h.a, t: h.t }); } // 重力手ぶくろ：ふわっと うく
   }
   // 続けて当たったら少しの間だけ無敵
   if (!h.soft) {
@@ -384,8 +394,15 @@ function applyHit(G, S, h, f, ev) {
       sector(G, S, h.t, sp.drum, 180, sp.drumDmg * m * D[h.t * DS + 3] * g.grow, sp.drumPush * m, 'body', -1, 'drum', g.id, null); S[q + HM] = hm;
     }
   }
+  if (byP && !h.soft && h.type !== 'star') starUp(G, S, h.a, h.t, f, ev);
   if (S[q + HP] <= 0) kill(G, S, h.t, HOW.HP, h.a, f, ev);
   return true;
+}
+// 流れ星の胴体：何回か当てるごとに、当てた相手の所へ、空から流れ星が落ちる。MWT=数えた数x64＋次を数えるまでのコマ
+function starUp(G, S, a, t, f, ev) {
+  const e = OE + a * ES, c = S[e + SL + BODY], g = c >= 0 ? G.inst[c] : null, sp = g && g.def.sp; if (!sp || !sp.star || S[e + MWT] & 63) return;
+  const v = (S[e + MWT] >> 6) + 1; if (v < sp.star) { S[e + MWT] = v * 64 + 12; if (ev) ev.push({ k: 'starcnt', f, t: a, i: v }); return; } S[e + MWT] = 12;
+  const q = OE + t * ES, b = spawnB(S, BK.STAR, a, g.id, S[q + X] + (S[q + VX] + S[q + KX] * 0.3) * 0.25, 0, S[q + Z] + (S[q + VZ] + S[q + KZ] * 0.3) * 0.25, 0, 0, sp.starT * TPS, sp.starDmg * (g.p7 ? 1.3 : 1) * D[a * DS + 3] * g.grow, sp.starPush, sp.starR, BODY); if (b >= 0 && ev) ev.push({ k: 'star', f, a, t, id: g.id, x: S[b + 3], z: S[b + 5], r: sp.starR });
 }
 const FLOORHIT = { zone: 1, wave: 1, keys: 1, song: 1, tatami: 1, tea: 1 }; // 床からの攻撃
 const onStilt = (G, S, q) => { if (S[q + ACT] !== LEGS + 1 || S[q + SL + LEGS] < 0) return false; const d = G.inst[S[q + SL + LEGS]].def; return !!d.sp.tall && S[q + AF] >= d.f[0] && S[q + AF] < d.f[0] + d.f[1]; };
@@ -409,7 +426,7 @@ function kill(G, S, i, how, by, f, ev) {
 function detach(G, S, i, slot, h, f, ev) {
   const e = OE + i * ES, k = S[e + SL + slot]; if (k < 0) return;
   const q = G.inst[k], o = OI + k * IS;
-  S[e + SL + slot] = -1; if (q.def.type === 'wind') S[e + WND] = 0; if (slot === BACK) { S[e + BKT] = 0; S[e + GLI] = 0; } if (q.def.sp.rust) S[e + RST] = 0; if (slot === HEAD) S[e + WTR] = 0;
+  S[e + SL + slot] = -1; if (q.def.type === 'wind') S[e + WND] = 0; if (slot === BACK) { S[e + BKT] = 0; S[e + GLI] = 0; S[e + GRD] = 0; } if (q.def.sp.rust) S[e + RST] = 0; if (slot === HEAD) S[e + WTR] = 0; if (slot === LEGS) S[e + STK] = 0;
   S[o + 5]++; S[o + 1] = 0; S[o + 6] = -1;
   const a = (angOf(h.kx, h.kz) + Math.round((rnd(G.seed, f, i, 40 + slot) - 0.5) * 2600) + 4096) & 4095;
   let x = S[e + X] + SIN[a] * B.dropDist, z = S[e + Z] + COS[a] * B.dropDist;
@@ -439,7 +456,7 @@ function attach(G, S, i, slot, k, f, ev, swap) {
   }
   S[e + SL + slot] = k; S[o] = 0; S[o + 2] = 0; S[o + 3] = 0; S[o + 4] = 0; S[o + 6] = i;
   if (S[o + 5] > 0) S[o + 1] = q1(Math.max(1, q.hp * B.reHP));
-  S[e + CD + slot] = 0; if (slot === LEGS) { S[e + DCH] = 9; S[e + DCT] = 0; }
+  S[e + CD + slot] = 0; if (slot === LEGS) { S[e + DCH] = 9; S[e + DCT] = 0; S[e + STK] = 0; }
   if (slot === BODY) S[e + MWT] = 0; if (slot === HEAD) { S[e + ALM] = 0; S[e + WTR] = 0; } if (slot === BACK) { S[e + WND] = 0; S[e + BKT] = 0; S[e + GLI] = 0; }
   refit(G, S, i);
   if (ev) ev.push({ k: 'attach', f, t: i, slot, inst: k, id: q.id, swap: !!swap });
@@ -456,11 +473,12 @@ export function slotFor(G, S, i, k) { // このパーツを付けるなら、ど
 // ---------- 技を始める ----------
 function defOf(G, S, e, act) { return act === A_TACKLE ? TACKLE : G.inst[S[e + SL + act - 1]].def; }
 export function gaugeNeed(q) { const d = q.def, g = d.sp.gauge || TYPES[d.type].gauge || 0; return g && g - (q.p7 ? TYPES[d.type].cut7 || 30 : 0); } // 0=ゲージを使わないパーツ
-function targetDir(S, e) { const t = S[e + TGT]; if (t < 0) return -1; const c = decoyFor(S, e, t); if (c >= 0) return angOf(S[c + 3] - S[e + X], S[c + 5] - S[e + Z]); const q = OE + t * ES; return angOf(S[q + X] - S[e + X], S[q + Z] - S[e + Z]); }
+function targetDir(S, e) { const t = S[e + TGT]; if (t < 0) return -1; const c = decoyFor(S, e, t); if (c >= 0) return angOf(S[c + 3] - S[e + X], S[c + 5] - S[e + Z]); const q = OE + t * ES; if (junkN && t >= MAXP && S[q + Y] > 1) { const j = junkNear(S, S[e + X], S[e + Z], 3.2); if (j >= 0) return angOf(S[j + 3] - S[e + X], S[j + 5] - S[e + Z]); } return angOf(S[q + X] - S[e + X], S[q + Z] - S[e + Z]); } // 高くういているボスの時は、近くの宇宙ゴミへ向く
 
 function tryStart(G, S, i, slot, mv, f, tf, ev) {
   const e = OE + i * ES;
   const act = S[e + ACT];
+  if (S[e + JAM] > 0) { if (slot !== LEGS) return false; mv = 0; } // 混線している間は、跳ぶことしかできない
   let k = -1, d;
   if (slot === 6) { d = TACKLE; if (D[i * DS + 9]) return false; if (S[e + CD + BODY] > 0) return false; } else {
     k = S[e + SL + slot]; if (k < 0) return false;
@@ -545,7 +563,7 @@ function runAct(G, S, i, mv, f, tf, ev, bt) {
       if (n >= s - 4 && n < s + a) lunge = L / (a + 4);
       const c = S[e + CMB];
       const lv = d.sp.rally ? S[e + RAL] >> 6 : 0; // カスタネット：続けて当てるほど、ふりが速くなる
-      if (on && live && sector(G, S, i, d.reach, d.ang, M(), c === 2 ? d.sp.push3 : d.push, c === 0 ? 'arm' : c === 1 ? 'body' : 'legs', slot, type, d.id, null)) { used(); if (d.sp.rally) { S[e + RAL] = Math.min(3, lv + 1) * 64 + d.sp.rally; if (ev && lv < 3) ev.push({ k: 'rally', f, a: i, lv: lv + 1, i: lv + 1 }); } }
+      if (on && live && sector(G, S, i, d.reach, d.ang, M(), c === 2 ? d.sp.push3 : d.push, c === 0 ? 'arm' : c === 1 ? 'body' : 'legs', slot, type, d.id, d.sp.grav ? d.sp : null)) { used(); if (d.sp.rally) { S[e + RAL] = Math.min(3, lv + 1) * 64 + d.sp.rally; if (ev && lv < 3) ev.push({ k: 'rally', f, a: i, lv: lv + 1, i: lv + 1 }); } }
       if (lv && ((n & 1 && n < lv * 2 && n < s - 2) || (n >= s + a && (n - s - a) % (5 - lv) === 0))) S[e + AF]++;
       if (c === 2 && p7 && n === s + a - 1 && live) { wave(S, i, d.id, 11, 3.2, M() * 0.35, 1, 0.7, slot, true); graze(G, S, i, d.id, M() * 0.35, slot); }
       if (n >= s + a + r) { done = true; S[e + CWT] = 14; }
@@ -667,7 +685,7 @@ function runAct(G, S, i, mv, f, tf, ev, bt) {
           if (p7 && (n - s) % 4 === 0) spawnB(S, BK.TRAIL, i, d.id, S[e + X], 0, S[e + Z], 0, 0, 45, M() * 0.2, 0, 0.5, slot);
         }
       } else if (n === s + a && d.sp.rise) { S[e + VX] *= 0.13; S[e + VZ] *= 0.13; S[e + VY] = Math.sqrt(2 * B.gravity * d.sp.rise); S[e + Y] = 0.02; done = true; if (ev) ev.push({ k: 'launch', f, a: i, id: d.id }); // コースター：最後に高くとび上がる
-      } else if (n === s + a) { S[e + VX] *= 0.35; S[e + VZ] *= 0.35; }
+      } else if (n === s + a) { S[e + VX] *= 0.35; S[e + VZ] *= 0.35; if (d.sp.stick) { S[e + STK] = Math.round(d.sp.stick * TPS); if (ev) ev.push({ k: 'stick', f, t: i }); } } // 磁石ぐつ：止まった所で、床にくっつく
       break;
     }
     case 'spring': return; // 着地の時に別で処理
@@ -737,6 +755,40 @@ function runAct(G, S, i, mv, f, tf, ev, bt) {
       } else if (k >= r) done = true;
       break;
     }
+    case 'jam': // アンテナの頭：前へ、混線の電波
+      if (n === s && ev && live) ev.push({ k: 'jamwave', f, a: i, id: d.id });
+      if (on && live && sector(G, S, i, d.reach, d.ang, M(), d.push, 'head', slot, type, d.id, { jam: Math.round(d.sp.jam * TPS) })) used();
+      break;
+    case 'boost': // ブースターの背中：たおしている方（たおしていなければ、前）へ一気に飛ぶ。空中でも使える。落ちかけた時は、床の高さまで上がる
+      if (!n && mv) S[e + DIR] = ((mv - 1) & 63) * 64;
+      if (n === s) { const y = S[e + Y]; if (y < 0) S[e + VY] = Math.sqrt(2 * B.gravity * (0.7 - y)); else { S[e + VY] = Math.max(S[e + VY], 2.2); S[e + Y] = Math.max(y, 0.02); } if (ev) ev.push({ k: 'boost', f, a: i, id: d.id }); }
+      if (on) {
+        const v = (d.sp.dist / a) * TPS, w = S[e + DIR]; S[e + VX] = SIN[w] * v; S[e + VZ] = COS[w] * v; S[e + KX] = 0; S[e + KZ] = 0; if (S[e + Y] > 0) S[e + VY] = Math.max(S[e + VY], 0.4);
+        if (live) { S[e + DIR] = (w + 2048) & 4095; if (sector(G, S, i, d.reach * (p7 ? 1.6 : 1), d.ang, M(), d.push, 'body', slot, 'flame', d.id, null)) used(); S[e + DIR] = w; } // 後ろの炎
+      } else if (n === s + a) { S[e + VX] *= 0.3; S[e + VZ] *= 0.3; }
+      break;
+    case 'hole': // ブラックホールのゴミ箱：いま相手がいる所まで、黒い玉がゆっくり進む。玉は1人1つまで
+      if (n === s && live) {
+        for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] === BK.HOLE && S[b + 1] === i) S.fill(0, b, b + BS); }
+        const t = S[e + TGT], c = decoyFor(S, e, t), q = c >= 0 ? c + 3 : OE + t * ES, l = t >= 0 ? clamp(hyp(S[q + X] - S[e + X], S[q + Z] - S[e + Z]), 1.8, d.reach) : d.reach, u = SIN[S[e + DIR]], w = COS[S[e + DIR]];
+        const b = spawnB(S, BK.HOLE, i, d.id, S[e + X] + u * 0.8, 0.7, S[e + Z] + w * 0.8, u * d.sp.spd, w * d.sp.spd, ((l - 0.8) / d.sp.spd) * TPS, M(), d.push, d.sp.size, slot); if (b >= 0 && p7) S[b + 13] |= 4;
+        used(); if (ev) ev.push({ k: 'fire', f, a: i, id: d.id });
+      }
+      break;
+    case 'laser': // レーザー衛星：相手の頭の上に、光の柱を落とす。1人1本まで
+      if (n === s && live) {
+        for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] === BK.SAT && S[b + 1] === i) S.fill(0, b, b + BS); }
+        const t = S[e + TGT], c = decoyFor(S, e, t), q = c >= 0 ? c + 3 : OE + t * ES; let dx = SIN[S[e + DIR]] * 4, dz = COS[S[e + DIR]] * 4; if (t >= 0) { dx = S[q + X] - S[e + X]; dz = S[q + Z] - S[e + Z]; } const l = hyp(dx, dz) || 1, m = Math.min(1, d.reach / l);
+        const b = spawnB(S, BK.SAT, i, d.id, S[e + X] + dx * m, 0, S[e + Z] + dz * m, 0, 0, (d.sp.wait + d.sp.time) * TPS, M(), d.push, Math.round(d.sp.r * (p7 ? 130 : 100)) / 100, slot); if (b >= 0) S[b + 14] = t + 1;
+        used(); if (ev) ev.push({ k: 'sat', f, a: i, id: d.id });
+      }
+      break;
+    case 'panel': { // 迷子の衛星のパネル：押している間、光をためる（BKT=0〜100）。はなすと、ためた分だけ太い光線。CMB=1は、撃っている所
+      if (S[e + CMB] === 1) { const c = S[e + BKT] / 100; if (n === 4 && ev && live) ev.push({ k: 'ray', f, a: i, id: d.id, i: S[e + BKT] }); if (n >= 4 && n < 10 && live && sector(G, S, i, d.reach, d.ang * (0.6 + c * 0.9) * (p7 ? 1.4 : 1), M() * (d.sp.low + (1 - d.sp.low) * c), d.push * (0.45 + 0.55 * c), 'body', slot, type, d.id, null)) used(); if (n >= 10 + r) { done = true; S[e + BKT] = 0; } break; }
+      if (!n) { S[e + BKT] = 0; S[e + CD + slot] = 96; } if (n >= s) { const add = Math.round(d.sp.fill * (n - s + 1)) - Math.round(d.sp.fill * (n - s)); if (S[e + BKT] < 100 && S[e + BKT] + add >= 100 && ev) ev.push({ k: 'charged', f, t: i }); S[e + BKT] = Math.min(100, S[e + BKT] + add); }
+      if (n > s && (!(bt & BTN.BACK) || n >= s + a - 1)) { S[e + CD + slot] = Math.round(d.cd * (0.5 + S[e + BKT] / 200) * TPS); S[e + CMB] = 1; S[e + AF] = -1; }
+      break;
+    }
     case 'wind': if (n === s && live) { S[e + WND] = Math.round(d.sp.fast * TPS * (p7 ? 1.3 : 1)); if (ev) ev.push({ k: 'wind', f, t: i }); } break;
     case 'mine':
       if (n === s && live) { // 箱は1人1つまで。前の箱は消える
@@ -777,7 +829,7 @@ function shoot(S, i, d, dmg, deg, slot, mul, ev, f) {
   if (b >= 0) { S[b + 13] |= (S[e + Y] > 0.12 ? 1 : 0) | (mul < 1 ? 32 : 0); aimUp(S, b, e, sp); } // 32=+7の横の弾
   if (ev) ev.push({ k: 'fire', f, a: i, id: d.id });
 }
-function aimUp(S, b, e, v) { const t = S[e + TGT]; if (t < 0 || t >= MAXP) return; const q = OE + t * ES; if (S[q + GLI] !== 2 && (e >= OE + MAXP * ES || S[e + GLI] !== 2)) return; const l = Math.max(1, hyp(S[q + X] - S[b + 3], S[q + Z] - S[b + 5])); S[b + 15] = qv(clamp(((S[q + Y] + 0.7 - S[b + 4]) / l) * v, -v, v)); } // 風船でういている相手へは、ななめ上へ。自分がういている時は、ななめ下へ撃つ
+function aimUp(S, b, e, v) { const t = S[e + TGT]; if (t < 0) return; const q = OE + t * ES; if (t >= MAXP) { if (S[q + Y] < 1 || !isBoss(S[q + KIND]) || junkNear(S, S[e + X], S[e + Z], 3.2) >= 0) return; } else if (S[q + GLI] !== 2 && (e >= OE + MAXP * ES || S[e + GLI] !== 2)) return; const l = Math.max(1, hyp(S[q + X] - S[b + 3], S[q + Z] - S[b + 5])); S[b + 15] = qv(clamp(((S[q + Y] + 0.7 - S[b + 4]) / l) * v, -v, v)); } // 風船でういている相手へは、ななめ上へ。自分がういている時は、ななめ下へ撃つ
 // +7の弾と連打：もう当たった人に重なる分は、軽いダメージだけ（押し出し・ひるみ・続けて当たった数は無し。盾で防いだ人には足さない）。
 // ふつうに当てると、弱い押し出しが強い押し出しを上書きして、相手の無敵も早く出るので、+7にした方が損になる。敵とボスには、ふつうに重なる
 function sides(S, b, t) { // まん中の弾が t に当たった：いっしょに撃った横の弾（残りのコマ数が同じ）に、印を付ける
@@ -877,6 +929,45 @@ function runShot(G, S, b, k, f, ev, tf) {
       S[b + 8] = 0; S[b + 12]--;
       if (!G.boss && tf >= 0) { ride(G, S[b + 3], S[b + 5], tf); S[b + 3] = q10(S[b + 3] + RD[0] * DT); S[b + 5] = q10(S[b + 5] + RD[1] * DT); } if (!G.island && hyp(S[b + 3], S[b + 5]) > S[H.R]) { S[b] = 0; return; }
       if (S[b + 13] & 1 || S[b + 12] <= 0) { const n0 = phn; if (tf >= 0) blast(G, S, b, S[b + 3], S[b + 5], S[b + 11], S[b + 9], S[b + 10]); for (let c = n0; c < phn; c++) { PH[c].zone = 'body'; PH[c].type = 'decoy'; } if (ev) ev.push({ k: 'decoyboom', f, a: o, id: S[b + 2], x: S[b + 3], z: S[b + 5], r: S[b + 11], hit: S[b + 13] & 1 }); S[b] = 0; }
+    } else if (k === BK.HOLE) { // ブラックホール：止まった所で開いて、まわりの相手・弾・落ちたパーツを吸いよせてから、はじける。14=開いている残り（0=まだ進んでいる）。13の印：4=+7（広い）
+      const P = PARTS[S[b + 2]].sp, wide = P.pull * (S[b + 13] & 4 ? 1.3 : 1);
+      if (!S[b + 14]) {
+        S[b + 3] = q10(S[b + 3] + S[b + 6] * DT); S[b + 5] = q10(S[b + 5] + S[b + 7] * DT); let on = S[b + 8] <= 0;
+        for (let t = 0; t < ME && !on; t++) { if (t === o || (t >= G.n && t < MAXP) || (t >= MAXP && !G.mobs)) continue; const q = OE + t * ES; if (S[q + LIVE] && foe(G, o, t) && S[q + Y] < 1.6 && S[q + Y] > -0.5 && hyp(S[q + X] - S[b + 3], S[q + Z] - S[b + 5]) < S[b + 11] + radOf(G, S, t)) on = true; }
+        if (on) { S[b + 6] = 0; S[b + 7] = 0; S[b + 8] = 0; S[b + 14] = Math.round(P.time * TPS); if (ev) ev.push({ k: 'hole', f, a: o, id: S[b + 2], x: S[b + 3], z: S[b + 5], r: wide }); } return;
+      }
+      S[b + 8] = 0; const n = --S[b + 14], x = S[b + 3], z = S[b + 5];
+      for (let t = 0; t < ME; t++) {
+        if (t === o || (t >= G.n && t < MAXP) || (t >= MAXP && !G.mobs)) continue; const q = OE + t * ES; if (!S[q + LIVE] || !foe(G, o, t) || S[q + Y] > 2.4 || S[q + Y] < -0.5 || (t < MAXP && S[q + INV] > 0)) continue;
+        const dx = x - S[q + X], dz = z - S[q + Z], g = hyp(dx, dz); if (g > wide + (t < MAXP ? 0 : radOf(G, S, t))) continue; const ux = g > 0.05 ? dx / g : 0, uz = g > 0.05 ? dz / g : 1;
+        if (n && n % 15 === 0 && g < P.core + radOf(G, S, t)) { const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9] * 0.14; h.push = 0; h.zone = 'body'; h.slot = S[b + 16]; h.type = 'hole'; h.id = S[b + 2]; h.soft = true; h.kx = ux; h.kz = uz; h.ox = x; h.oz = z; }
+        if (g < 0.2 || (t >= MAXP && isBoss(S[q + KIND]))) continue; const w = t < MAXP ? clamp(D[t * DS + 2], 0.5, 1.3) * (S[q + STK] > 0 ? 0.15 : 1) * (S[q + GRD] > 0 ? 0.5 : 1) : 1, go = Math.min(g, P.v * (1.15 - (0.5 * g) / wide) * w * DT); S[q + X] += ux * go; S[q + Z] += uz * go;
+      }
+      for (let j = 0; j < MAXB; j++) { // 弾は曲げて、近くに来た物は のみこむ
+        const c = OB + j * BS, w = S[c]; if ((w !== BK.SHOT && w !== BK.BOOMER && w !== BK.TORNADO && w !== BK.FOE) || !foe(G, o, S[c + 1])) continue; const dx = x - S[c + 3], dz = z - S[c + 5], g = hyp(dx, dz) || 0.01; if (g > wide) continue;
+        if (g < 0.7) { if (ev) ev.push({ k: 'gulp', f, x, z }); S.fill(0, c, c + BS); continue; } const v = hyp(S[c + 6], S[c + 7]) || 1, vx = (S[c + 6] / v) * 0.86 + (dx / g) * 0.14, vz = (S[c + 7] / v) * 0.86 + (dz / g) * 0.14, l = hyp(vx, vz) || 1; S[c + 6] = qv((vx / l) * v); S[c + 7] = qv((vz / l) * v);
+      }
+      if (!G.island) for (let c = 0; c < G.inst.length; c++) { const p = OI + c * IS; if (S[p] !== 1 && S[p] !== 2) continue; const dx = x - S[p + 2], dz = z - S[p + 3], g = hyp(dx, dz); if (g > wide + 0.6 || g < 0.3) continue; const go = Math.min(g, 3.6 * DT); S[p + 2] = q10(S[p + 2] + (dx / g) * go); S[p + 3] = q10(S[p + 3] + (dz / g) * go); } // 落ちたパーツも寄ってくる
+      if (n <= 0) { const n0 = phn; blast(G, S, b, x, z, P.blast, S[b + 9], S[b + 10]); for (let c = n0; c < phn; c++) { PH[c].zone = 'body'; PH[c].type = 'holepop'; } if (ev) ev.push({ k: 'holepop', f, a: o, id: S[b + 2], x, z, r: P.blast }); S[b] = 0; }
+    } else if (k === BK.SAT) { // レーザー衛星：空からの光の柱が、相手をゆっくり追いかける。14=ねらう相手+1。はじめの wait 秒は細い光だけで、当たらない
+      const P = PARTS[S[b + 2]].sp, n = Math.round((P.wait + P.time) * TPS) - S[b + 8] - Math.round(P.wait * TPS); let t = S[b + 14] - 1;
+      if (t < 0 || !S[OE + t * ES + LIVE]) { let bd = 1e9; t = -1; for (let u = 0; u < ME; u++) { if (u === o || (u >= G.n && u < MAXP) || (u >= MAXP && !G.mobs)) continue; const q = OE + u * ES; if (!S[q + LIVE] || !foe(G, o, u)) continue; const g = hyp(S[q + X] - S[b + 3], S[q + Z] - S[b + 5]); if (g < bd) { bd = g; t = u; } } S[b + 14] = t + 1; }
+      if (t >= 0) { const c = decoyFor(S, b + 3, t), q = c >= 0 ? c + 3 : OE + t * ES, dx = S[q + X] - S[b + 3], dz = S[q + Z] - S[b + 5], g = hyp(dx, dz), go = Math.min(g, P.spd * (n > 0 ? 1 : 0.4) * DT); if (g > 0.02) { S[b + 3] = q10(S[b + 3] + (dx / g) * go); S[b + 5] = q10(S[b + 5] + (dz / g) * go); } }
+      if (n > 0 && n % P.every === 0) for (let u = 0; u < ME; u++) {
+        if (u === o || (u >= G.n && u < MAXP) || (u >= MAXP && !G.mobs)) continue; const q = OE + u * ES; if (!S[q + LIVE] || !foe(G, o, u) || S[q + Y] < -0.5 || (u < MAXP && S[q + INV] > 0)) continue;
+        const dx = S[q + X] - S[b + 3], dz = S[q + Z] - S[b + 5], g = hyp(dx, dz); if (g > S[b + 11] + radOf(G, S, u) * 0.6) continue; const h = addHit(); h.a = o; h.t = u; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'head'; h.slot = S[b + 16]; h.type = 'sat'; h.id = S[b + 2]; h.soft = true; h.kx = g > 0.1 ? dx / g : 0; h.kz = g > 0.1 ? dz / g : 1; h.ox = S[b + 3]; h.oz = S[b + 5];
+      }
+      if (S[b + 8] <= 0) S[b] = 0;
+    } else if (k === BK.STAR) { // 流れ星：印の所へ落ちる
+      if (S[b + 8] > 0) return; const n0 = phn, x = S[b + 3], z = S[b + 5]; blast(G, S, b, x, z, S[b + 11], S[b + 9], S[b + 10]);
+      if (G.mobs) for (let t = MAXP; t < ME; t++) { const q = OE + t * ES; if (!S[q + LIVE] || !isBoss(S[q + KIND]) || S[q + Y] <= 1.4 || hyp(S[q + X] - x, S[q + Z] - z) > S[b + 11] + radOf(G, S, t)) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = 0; h.id = S[b + 2]; h.kx = 0; h.kz = 1; h.ox = x; h.oz = z - 1; } // ういているボスには、とちゅうで当たる
+      for (let c = n0; c < phn; c++) { PH[c].zone = 'head'; PH[c].type = 'star'; } if (ev) ev.push({ k: 'starfall', f, a: o, id: S[b + 2], x, z, r: S[b + 11] }); S[b] = 0;
+    } else if (k === BK.JUNK) { // 迷子の人工衛星が落とした宇宙ゴミ。なぐると、衛星へ飛んでいく。残り(8)は2コマに1つ減る。13の印：1=なぐられた 14=飛んでいる時の、ねらうボス+1（0=ころがっている） 16=落としたボス 17=形
+      const t = S[b + 16], q = OE + t * ES, m = BOSS[S[b + 2]].junk; if (!S[q + LIVE]) { S[b] = 0; return; }
+      if (!S[b + 14]) { if (f & 1) S[b + 8]++; if (S[b + 13] & 1) { S[b + 14] = t + 1; S[b + 8] = 200; if (ev) ev.push({ k: 'strike', f, a: o, id: S[b + 2], x: S[b + 3], z: S[b + 5] }); } else if (S[b + 8] <= 0) S[b] = 0; return; }
+      const dx = S[q + X] - S[b + 3], dz = S[q + Z] - S[b + 5], g = hyp(dx, dz), v = m.v * DT, ux = g > 0.05 ? dx / g : 0, uz = g > 0.05 ? dz / g : 1;
+      if (g < v + 0.5) { const h = addHit(); h.a = o; h.t = t; h.dmg = m.back + S[b + 9] * m.k; h.push = 0; h.zone = 'body'; h.type = 'junk'; h.id = S[b + 2]; h.kx = ux; h.kz = uz; h.ox = S[q + X] - ux * 3; h.oz = S[q + Z] - uz * 3; S[b] = 0; return; }
+      S[b + 3] = q10(S[b + 3] + ux * v); S[b + 5] = q10(S[b + 5] + uz * v); S[b + 4] = q10(S[b + 4] + (S[q + Y] + 0.7 - S[b + 4]) * Math.min(1, (v * 1.4) / g)); if (S[b + 8] <= 0) S[b] = 0;
     } else if (k === BK.TATAMI) { // 畳の壁：敵の弾を止める。残り(8)は2コマに1つ減る。14=向き/16。体を通さないのは walls
       if (f & 1) S[b + 8]++; const a = S[b + 14] * 16, sx = SIN[a], cz = COS[a];
       for (let j = 0; j < MAXB; j++) {
@@ -930,6 +1021,12 @@ function coast(G, S, tf, f, ev) {
     if (gd === 1) { S[e + STUN] = Math.max(S[e + STUN], 18); stopAct(S, e); } if (ev) ev.push({ k: 'coasthit', f, t: i, x: S[e + X], y: S[e + Y], z: S[e + Z] });
   }
 }
+// 無重力デッキ：お知らせ（warn）の後、on コマだけ、重力がへる。返す物＝[0=ふつう 1=お知らせ 2=へっている, その何コマ目か, 重さの倍率]
+const GN = [0, 0, 1]; let GK = 1, GP = 1; // いまのコマの、重さの倍率と、飛ばされる長さの倍率
+export function gravAt(G, tf) {
+  const st = G.stage, u = tf - Math.floor(tf / st.gravT) * st.gravT - (st.gravT - st.on - st.warn), w = u >= st.warn ? 2 : u >= 0 ? 1 : 0;
+  GN[0] = w; GN[1] = w === 2 ? u - st.warn : u; GN[2] = w === 2 ? 1 - (1 - st.grav) * clamp(Math.min(GN[1], st.on - GN[1]) / 20, 0, 1) : 1; return GN;
+}
 // 木琴の舞台：板が左右に8枚。きまった曲の順に1枚ずつ光って、鳴った時に上にいる人が少しはねる
 export const XYLO = [0, 2, 4, 7, 5, 4, 2, 3, 6, 5, 3, 1, 4, 2, 1, 7];
 export const xyloAt = (st, tf) => XYLO[(tf / st.xylo | 0) % XYLO.length]; // いま光っている板。鳴るのは、その区切りの最後のコマ
@@ -937,14 +1034,18 @@ export const xyloOf = (G, x) => clamp(Math.floor((x / G.floor.r + 1) * 4), 0, 7)
 function hitB(G, S, b, f, ev, zone) {
   const o = S[b + 1], bx = S[b + 3], bz = S[b + 5], wave = S[b] === BK.WAVE; let any = false;
   if (decoN) for (let t = 0; t < G.n; t++) { const c = DECO[t]; if (c < 0 || S[c] !== BK.DECOY || !foe(G, o, t) || S[b + 4] > 2.2 || hyp(S[c + 3] - bx, S[c + 5] - bz) > S[b + 11] + B.radius) continue; S[c + 13] |= 1; if (!wave) return true; } // にせ者に当たった
+  if (junkN && o < MAXP && S[b + 4] < 2 && hitJunk(S, o, bx, bz, S[b + 11], S[b + 9]) && !wave) return true; // 宇宙ゴミに当たった
   for (let t = 0; t < ME; t++) {
     if (t === o || (t >= G.n && t < MAXP) || (t >= MAXP && !G.mobs)) continue;
     const q = OE + t * ES;
     const was = (S[b + 12] / 2 ** t) & 1; // もう当たった人。+7の横の弾だけは、軽く当たる
     if (!S[q + LIVE] || !foe(G, o, t) || (was && (S[b] !== BK.SHOT || !(S[b + 13] & 32) || S[q + GRD] > 0))) continue;
     const dx = S[q + X] - bx, dz = S[q + Z] - bz, dy = S[q + Y] - (wave ? 0 : S[b + 4] - 0.7), r = S[b + 11] + radOf(G, S, t); // 衝撃波は床をはうので、床からの高さで見る
-    if (dx * dx + dz * dz > r * r || (t < MAXP && (dy > (wave ? 0.35 : 0.85) || dy < -1.2))) continue;
+    if (dx * dx + dz * dz > r * r || (t < MAXP ? dy > (wave ? 0.35 : 0.85) || dy < -1.2 : S[q + Y] > 2.6 && !isBoss(S[q + KIND]))) continue;
     if (t < MAXP && S[q + INV] > 0) continue;
+    if (t < MAXP && !wave && S[q + ACT] === BACK + 1 && !S[q + CMB]) { // 衛星のパネル：ためている間は、前から来た弾を吸いこむ
+      const g = G.inst[S[q + SL + BACK]].def; if (g.type === 'panel' && S[q + AF] >= g.f[0] && Math.abs(angDiff(angOf(-S[b + 6], -S[b + 7]), S[q + DIR])) < 85 * DEG) { S[q + BKT] = Math.min(100, S[q + BKT] + g.sp.gain); if (ev) ev.push({ k: 'absorb', f, t, x: bx, y: S[b + 4], z: bz }); S[b] = 0; return false; }
+    }
     if (t < MAXP && !wave && onCup(G, S, q)) { if (ev) ev.push({ k: 'deflect', f, t, x: bx, y: S[b + 4], z: bz, vx: S[b + 6], vz: S[b + 7], b: S[b], id: S[b + 2] }); if (S[b] === BK.BOOMER) { S[b + 12] += was ? 0 : 2 ** t; if (!(S[b + 13] & 2)) S[b + 14] = 1; } else { S[b] = 0; return false; } continue; } // コーヒーカップ：回っている間は、弾をはじく
     // +7の盾は弾をはね返す
     if (t < MAXP && S[q + GRD] > 0 && !wave) {
@@ -963,7 +1064,7 @@ function hitB(G, S, b, f, ev, zone) {
   return any;
 }
 function blast(G, S, b, x, z, r, dmg, push) {
-  const o = S[b + 1];
+  const o = S[b + 1]; if (junkN && o < MAXP) hitJunk(S, o, x, z, r, dmg);
   if (decoN) for (let t = 0; t < G.n; t++) { const c = DECO[t]; if (c >= 0 && c !== b && S[c] === BK.DECOY && foe(G, o, t) && hyp(S[c + 3] - x, S[c + 5] - z) < r + 0.35) S[c + 13] |= 1; }
   for (let t = 0; t < ME; t++) {
     if (t === o || (t >= G.n && t < MAXP) || (t >= MAXP && !G.mobs)) continue;
@@ -990,7 +1091,7 @@ function zoneHit(G, S, b, soft) {
 // ============================================================
 export function step(G, S, inp, ev) {
   const f = ++S[H.F], tf = f - G.pre - G.pick, n = G.n, st = G.stage, over = S[H.OVER];
-  phn = 0; scanDecoy(S);
+  phn = 0; scanDecoy(S); const gv = st.grav && !G.boss && !over && tf >= 0 ? gravAt(G, tf) : null; GK = gv ? gv[2] : 1; GP = GK < 1 ? 1 + ((st.far - 1) * (1 - GK)) / (1 - st.grav) : 1; if (gv && ev && gv[0] && !gv[1]) ev.push({ k: gv[0] === 1 ? 'gravwarn' : 'gravlow', f }); // 無重力デッキ
   for (let i = 0; i < n; i++) if (S[OE + i * ES + LIVE]) derive(G, S, i);
 
   // --- 入力、時間で変わる物、技を始める ---
@@ -999,6 +1100,7 @@ export function step(G, S, inp, ev) {
     let mv = inp[i * 3] | 0, bt = inp[i * 3 + 1] | 0; const tg = inp[i * 3 + 2] | 0;
     if (f <= G.pre || over) { mv = 0; bt = 0; }
     if (S[e + STUN] > 0) S[e + STUN]--; if (S[e + INV] > 0) S[e + INV]--; if (S[e + SLOW] > 0) S[e + SLOW]--; if (S[e + LAND] > 0) S[e + LAND]--;
+    if (S[e + JAM] > 0) S[e + JAM]--; if (S[e + FLT] > 0) S[e + FLT]--; if (S[e + STK] > 0) S[e + STK]--;
     if (S[e + CWT] > 0) S[e + CWT]--; if (S[e + BUFT] > 0) S[e + BUFT]--; else S[e + BUF] = 0;
     const fast = S[e + WND] > 0; // ゼンマイが効いている間は、技の待ちが2倍早くへる
     if (fast) { if (--S[e + WND] === 0) { const k = S[e + SL + BACK]; S[e + WND] = k >= 0 && G.inst[k].def.type === 'wind' ? -Math.round(G.inst[k].def.sp.slow * TPS) : 0; if (ev && S[e + WND]) ev.push({ k: 'unwind', f, t: i }); } } else if (S[e + WND] < 0) S[e + WND]++;
@@ -1009,7 +1111,7 @@ export function step(G, S, inp, ev) {
     if (tf >= 0 && !over) S[e + GAU] = Math.min(100, Math.round((S[e + GAU] + B.gaugeSec * DT) * 20) / 20);
     // 常時の効果
     const bk = S[e + SL + BODY], bd = bk >= 0 ? G.inst[bk].def : null;
-    if (bd && bd.sp.ding && tf >= 0) { if (!S[e + MWB]) { if (++S[e + MWT] >= bd.sp.ding * TPS) { S[e + MWT] = 0; S[e + MWB] = 1; if (ev) ev.push({ k: 'ding', f, t: i }); } } } else { S[e + MWB] = 0; if (bd && bd.sp.drum && S[e + MWT] > 0) S[e + MWT]--; }
+    if (bd && bd.sp.ding && tf >= 0) { if (!S[e + MWB]) { if (++S[e + MWT] >= bd.sp.ding * TPS) { S[e + MWT] = 0; S[e + MWB] = 1; if (ev) ev.push({ k: 'ding', f, t: i }); } } } else { S[e + MWB] = 0; if (bd && ((bd.sp.drum && S[e + MWT] > 0) || (bd.sp.star && S[e + MWT] & 63))) S[e + MWT]--; }
     if (D[i * DS + 10] && S[e + NOH] >= bd.sp.regenWait * TPS) {
       const v = D[i * DS + 10] * DT; let up = false;
       for (let s = 0; s < 6; s++) { const k = S[e + SL + s]; if (k >= 0) { const o = OI + k * IS; if (S[o + 1] < G.inst[k].hp) { up = true; if (f % 6 === 0) S[o + 1] = q1(Math.min(G.inst[k].hp, S[o + 1] + v * 6)); } } }
@@ -1029,6 +1131,7 @@ export function step(G, S, inp, ev) {
     // ボタン
     const pr = bt & ~S[e + PREV]; S[e + PREV] = bt;
     if (pr) for (const s of BORDER) if (pr & (1 << s)) { S[e + BUF] = s + 1; S[e + BUFT] = 10; break; }
+    if (S[e + JAM] > 0 && pr & ~(BTN.LEGS | BTN.SWAP)) { S[e + BUF] = 0; if (ev) ev.push({ k: 'jamno', f, t: i }); } // 混線：押しても、技が出ない
     const free = S[e + STUN] <= 0 && !sleep && S[e + LAND] <= 0;
     if (free && S[e + BUF]) {
       const s = S[e + BUF] - 1;
@@ -1037,24 +1140,24 @@ export function step(G, S, inp, ev) {
     // 盾（押している間）
     const sk = S[e + SL + BACK], sd = sk >= 0 ? G.inst[sk].def : null;
     if (sd && sd.type === 'shield') {
-      const hold = (bt & BTN.BACK) !== 0 && free && !S[e + ACT] && tf >= 0 && S[e + Y] <= 0.02;
+      const hold = (bt & BTN.BACK) !== 0 && free && !S[e + ACT] && tf >= 0 && S[e + Y] <= 0.02 && S[e + JAM] <= 0;
       if (S[e + GRD] > 0) { if (!hold || S[e + GRD] >= sd.sp.max * TPS) { S[e + GRD] = 0; S[e + CD + BACK] = Math.round(sd.cd * TPS); } else S[e + GRD]++; } else if (hold && S[e + CD + BACK] <= 0) { S[e + GRD] = 1; if (ev) ev.push({ k: 'shield', f, a: i }); }
-      const g = sd.sp.glide && bt & BTN.BACK && free && tf >= 0 && S[e + GRD] <= 0 && (S[e + Y] > 0.02 || (S[e + Y] < 0 && S[e + Y] > -0.3)) && (!S[e + ACT] || defOf(G, S, e, S[e + ACT]).type === 'spring') ? 1 : 0; if (g && !S[e + GLI] && ev) ev.push({ k: 'glide', f, t: i }); S[e + GLI] = g; // 番傘：空中で開くと、ゆっくり落ちる
-    } else { S[e + GRD] = 0; if (sd && sd.type === 'float') { if (S[e + BKT] > 0 && (--S[e + BKT] === 0 || (pr & BTN.BACK && S[e + BKT] < Math.round(sd.sp.time * TPS * (G.inst[sk].p7 ? 1.3 : 1)) - 30 && !S[e + ACT]))) { S[e + BKT] = 0; if (ev) ev.push({ k: 'deflate', f, t: i }); } S[e + GLI] = S[e + BKT] > 0 ? 2 : 0; } else S[e + GLI] = 0; } // 風船の背中：もう一度押すと、空気をぬいて おりる
+      const g = sd.sp.glide && bt & BTN.BACK && free && S[e + JAM] <= 0 && tf >= 0 && S[e + GRD] <= 0 && (S[e + Y] > 0.02 || (S[e + Y] < 0 && S[e + Y] > -0.3)) && (!S[e + ACT] || defOf(G, S, e, S[e + ACT]).type === 'spring') ? 1 : 0; if (g && !S[e + GLI] && ev) ev.push({ k: 'glide', f, t: i }); S[e + GLI] = g; // 番傘：空中で開くと、ゆっくり落ちる
+    } else { S[e + GRD] = 0; if (sd && sd.type === 'float') { if (S[e + BKT] > 0 && (--S[e + BKT] === 0 || (pr & BTN.BACK && S[e + BKT] < Math.round(sd.sp.time * TPS * (G.inst[sk].p7 ? 1.3 : 1)) - 30 && !S[e + ACT]))) { S[e + BKT] = 0; if (ev) ev.push({ k: 'deflate', f, t: i }); } S[e + GLI] = S[e + BKT] > 0 ? 2 : 0; } else { S[e + GLI] = 0; if (sd && sd.type === 'panel' && S[e + BKT] && S[e + ACT] !== BACK + 1) S[e + BKT] = 0; } } // 風船の背中：もう一度押すと、空気をぬいて おりる
     // 向き
     const act = S[e + ACT];
     if (free) {
       const td = targetDir(S, e); let want = -1, rate = 110;
       if (act) {
         const d = defOf(G, S, e, act), fr = d.f;
-        if (d.type === 'dash' || d.type === 'roll' || d.type === 'charge' && S[e + AF] >= fr[0]) rate = 0;
-        else if (fr && S[e + AF] < fr[0]) { want = td; rate = 36; } else if ((d.type === 'drill' || (d.type === 'organ' && !S[e + CMB])) && S[e + AF] < fr[0] + fr[1]) { want = td; rate = 18; } else if (d.type === 'spring') { want = td; rate = 60; } else rate = 0;
+        if (d.type === 'dash' || d.type === 'roll' || d.type === 'boost' || d.type === 'charge' && S[e + AF] >= fr[0]) rate = 0;
+        else if (fr && S[e + AF] < (d.type === 'panel' && S[e + CMB] ? 5 : fr[0])) { want = td; rate = 36; } else if ((d.type === 'drill' || ((d.type === 'organ' || d.type === 'panel') && !S[e + CMB])) && S[e + AF] < fr[0] + fr[1]) { want = td; rate = 18; } else if (d.type === 'spring') { want = td; rate = 60; } else rate = 0;
       } else if (td >= 0) { want = td; if (S[e + GRD] > 0) rate = 60; } else if (mv) want = ((mv - 1) & 63) * 64;
       if (want >= 0 && rate) S[e + DIR] = (S[e + DIR] + clamp(angDiff(want, S[e + DIR]), -rate, rate) + 4096) & 4095;
     }
     // 移動
     let mul = free ? 1 : 0;
-    if (act) { const d = defOf(G, S, e, act); mul *= TYPES[d.type].move; if (d.type === 'dash' || d.type === 'roll' || d.type === 'charge') { const c = S[e + AF], fr = d.f; mul = c >= fr[0] && c < fr[0] + fr[1] ? -1 : 0; } else if (d.type === 'zip' && S[e + CMB] > 0 && S[e + CMB] < 30) mul = -1; } else if (S[e + GRD] > 0) mul *= TYPES.shield.move;
+    if (act) { const d = defOf(G, S, e, act); mul *= TYPES[d.type].move; if (d.type === 'dash' || d.type === 'roll' || d.type === 'charge' || d.type === 'boost') { const c = S[e + AF], fr = d.f; mul = c >= fr[0] && c < fr[0] + fr[1] ? -1 : 0; } else if (d.type === 'zip' && S[e + CMB] > 0 && S[e + CMB] < 30) mul = -1; } else if (S[e + GRD] > 0) mul *= TYPES.shield.move;
     if (mul >= 0) {
       let v = B.speed * D[i * DS + 1] * mul; if (S[e + SLOW] > 0) v *= B.slowMul;
       for (let t = 0; t < n; t++) { const au = D[t * DS + 6]; if (au && t !== i && S[OE + t * ES + LIVE] && G.team[t] !== G.team[i]) { const q = OE + t * ES; if (hyp(S[q + X] - S[e + X], S[q + Z] - S[e + Z]) - 1 < au) { v *= 1 - D[t * DS + 7]; break; } } }
@@ -1147,7 +1250,7 @@ export function step(G, S, inp, ev) {
   if (!over && !G.island) judge(G, S, f, tf, ev);
   return S;
 }
-const ICE = E.D0, WND = E.D1, RAL = E.D2, VLT = E.D3, RST = E.D4, WTR = E.D5, GLI = E.D6, BKT = E.D7; // ボス戦で床が凍った時 ／ ゼンマイの残り ／ カスタネットのリズム（段x64＋残り） ／ ギターの斧を当てた数 ／ 錆丸の段（0〜5） ／ ししおどしの水（2コマに1） ／ 1=番傘で落ちている 2=風船でういている ／ 背中の残りのコマ（風船・回る木馬）
+const ICE = E.D0, WND = E.D1, RAL = E.D2, VLT = E.D3, RST = E.D4, WTR = E.D5, GLI = E.D6, BKT = E.D7, JAM = E.D8, FLT = E.D9, STK = E.D10; // ボス戦で床が凍った時 ／ ゼンマイの残り ／ カスタネットのリズム（段x64＋残り） ／ ギターの斧を当てた数 ／ 錆丸の段（0〜5） ／ ししおどしの水（2コマに1） ／ 1=番傘で落ちている 2=風船でういている ／ 背中の残りのコマ（風船・回る木馬）か、ためた光（衛星のパネル 0〜100） ／ 混線の残り ／ 重力手ぶくろで ういている残り ／ 磁石ぐつで くっついている残り
 const BORDER = [HEAD, LEGS, BACK, ARMR, ARML, 6, BODY]; // 同時に押された時の優先
 
 // メリーゴーランドの木馬：まわりを回る4頭が、決まったコマごとに、近い相手をはね飛ばす
@@ -1160,7 +1263,7 @@ function vertical(G, S, i, e, f, ev, tf) {
   const r = hyp(S[e + X], S[e + Z]), inside = r <= S[H.R];
   let y = S[e + Y];
   if (y > 0 || S[e + VY] > 0 || !inside || y < 0 || S[e + GLI] === 2) {
-    if (S[e + GLI] === 2) { const h = G.inst[S[e + SL + BACK]].def.sp.high; S[e + VY] = S[e + BKT] < 26 ? -1.3 : clamp((h - y) * 5, -1.5, 5.5); } else S[e + VY] -= B.gravity * DT; if (S[e + GLI] === 1) { const k = S[e + SL + BACK], g = k >= 0 ? G.inst[k].def.sp.glide : 0; if (g && S[e + VY] < -g) S[e + VY] = -g; } const ny = y + S[e + VY] * DT;
+    if (S[e + GLI] === 2) { const h = G.inst[S[e + SL + BACK]].def.sp.high; S[e + VY] = S[e + BKT] < 26 ? -1.3 : clamp((h - y) * 5, -1.5, 5.5); } else if (S[e + FLT] > 8 && y >= 0) S[e + VY] = clamp((0.75 - y) * 6, -2, 4); else S[e + VY] -= B.gravity * GK * DT; if (S[e + GLI] === 1) { const k = S[e + SL + BACK], g = k >= 0 ? G.inst[k].def.sp.glide : 0; if (g && S[e + VY] < -g) S[e + VY] = -g; } const ny = y + S[e + VY] * DT;
     if (ny <= 0 && inside && y > -0.3) { // 着地
       S[e + Y] = 0; const v = S[e + VY]; S[e + VY] = 0;
       if (y > 0 && ev && v < -3) ev.push({ k: 'land', f, t: i });
@@ -1284,7 +1387,7 @@ function pullMen(G, S, e, reach, ang, v) { // 吸い寄せる
     if (d > reach || d < 0.6 || Math.abs(angDiff(angOf(-dx, -dz), S[e + DIR])) > ang * DEG) continue; S[q + X] += (dx / d) * v * DT; S[q + Z] += (dz / d) * v * DT;
   }
 }
-// まっすぐ飛ぶ物 / 予告の印のあとに落ちる物。sub=種類（1=ふつう 2=落ちる物 3=フック 4=もどってくる腕 5=鉄骨 6=広がる輪 7=水 8=光った鍵盤 9=はね上がる床の畳 10=ポップコーン 11=木馬）
+// まっすぐ飛ぶ物 / 予告の印のあとに落ちる物。sub=種類（1=ふつう 2=落ちる物 3=フック 4=もどってくる腕 5=鉄骨 6=広がる輪 7=水 8=光った鍵盤 9=はね上がる床の畳 10=ポップコーン 11=木馬 12=自分が落ちてくる印 13=宇宙ゴミ 14=まっすぐの太い光線）
 function fireF(S, i, sub, deg, v, life, dmg, push, r) {
   const e = OE + i * ES, a = (S[e + DIR] + Math.round(deg * DEG) + 4096) & 4095, R = infoOf(S[e + KIND]).r + 0.3;
   const b = spawnB(S, BK.FOE, i, S[e + KIND], S[e + X] + SIN[a] * R, 0.7, S[e + Z] + COS[a] * R, SIN[a] * v, COS[a] * v, life, dmg, push, r, -1); if (b >= 0) { S[b + 17] = sub; if (sub === 1 || sub === 11) aimUp(S, b, e, v); } return b;
@@ -1294,13 +1397,13 @@ function dropF(G, S, i, sub, x, z, wait, dmg, push, r, dir) {
   const b = spawnB(S, BK.FOELOB, i, S[OE + i * ES + KIND], x, 0, z, 0, 0, wait, dmg, push, r, -1); if (b >= 0) { S[b + 17] = sub; S[b + 14] = dir || 0; S[b + 15] = wait; } return b;
 }
 
-function ringF(S, i, life, dmg, push) { const e = OE + i * ES, b = spawnB(S, BK.FOEZONE, i, S[e + KIND], S[e + X], 0, S[e + Z], 0, 0, life, dmg, push, 0.4, -1); if (b >= 0) { S[b + 17] = 6; S[b + 15] = life; } } // 足もとから広がる輪
+function ringF(S, i, life, dmg, push, jam) { const e = OE + i * ES, b = spawnB(S, BK.FOEZONE, i, S[e + KIND], S[e + X], 0, S[e + Z], 0, 0, life, dmg, push, 0.4, -1); if (b >= 0) { S[b + 17] = 6; S[b + 15] = life; if (jam) S[b + 13] = 1; } } // 足もとから広がる輪。jam=当たると混線する電波
 
 // ---------- 島の敵 ----------
 function foeAI(G, S, i, f, ev, busy) {
   const e = OE + i * ES, T = FOES[S[e + KIND]], M = G.mobs, j = (i - MAXP) * 2, hx = M.home[j], hz = M.home[j + 1], n = ++S[e + AF], act = S[e + ACT];
   let t = -1, d = 1e3; for (let k = 0; k < G.n; k++) { const w = OE + k * ES; if (!S[w + LIVE]) continue; const g = hyp(S[w + X] - S[e + X], S[w + Z] - S[e + Z]); if (g < d) { d = g; t = k; } }
-  S[e + TGT] = t; if (S[e + U1] > 0) S[e + U1]--;
+  S[e + TGT] = t; if (S[e + U1] > 0) S[e + U1]--; if (T.how === 'dive' && act !== FA.HIT && S[e + Y] > 0) S[e + Y] = Math.max(0, S[e + Y] - 0.14);
   if (S[e + STUN] > 0) { S[e + STUN]--; S[e + VX] = 0; S[e + VZ] = 0; if (S[e + STUN] <= 0) next(S, e, FA.GO); return; }
   const q = t >= 0 ? lure(S, e, t) : 0; if (q && q !== OE + t * ES) d = hyp(S[q + X] - S[e + X], S[q + Z] - S[e + Z]); const dir = t >= 0 ? face(S, e, q) : 0, gap = d - T.r - B.radius, hd = hyp(S[e + X] - hx, S[e + Z] - hz);
   if (d > 45 && act !== FA.HOME) { S[e + VX] = 0; S[e + VZ] = 0; return; }
@@ -1349,6 +1452,11 @@ function foeHit(G, S, e, i, T, n, q, f, ev) {
     case 'drop': halt(S, e); for (let c = 0; c < T.n; c++) if (n === 1 + c * T.gap && q) { const a = (rnd(G.seed, f, i, 65) * TURN) | 0, r = c ? 1.3 : 0; dropF(G, S, i, 2, S[q + X] + S[q + VX] * 0.3 + SIN[a] * r, S[q + Z] + S[q + VZ] * 0.3 + COS[a] * r, T.fall[0], T.atk, T.push, T.fall[1]); if (ev) ev.push({ k: 'ffire', f, a: i, id }); } break;
     case 'toss': halt(S, e); if (q) turnTo(S, e, face(S, e, q), 22); for (let c = 0; c < T.n; c++) if (n === 1 + c * T.gap && q) { const a = (rnd(G.seed, f, i, 65) * TURN) | 0, r = c ? 0.8 + 1.4 * rnd(G.seed, f, i, 66) : 0; dropF(G, S, i, 10, S[q + X] + S[q + VX] * 0.3 + SIN[a] * r, S[q + Z] + S[q + VZ] * 0.3 + COS[a] * r, T.fall[0], T.atk, T.push, T.fall[1]); if (ev) ev.push({ k: 'ffire', f, a: i, id }); } break;
     case 'lob': halt(S, e); if (n === 1 && q) { dropF(G, S, i, 7, S[q + X] + S[q + VX] * 0.3, S[q + Z] + S[q + VZ] * 0.3, T.fall[0], T.atk, T.push, T.fall[1]); if (ev) ev.push({ k: 'ffire', f, a: i, id }); } break;
+    case 'dive': { // とび上がって、印の所へ落ちてくる。ring があれば、着地した所から輪が広がる
+      const w = T.fall[0]; if (n === 1) { let dx = q ? S[q + X] + S[q + VX] * 0.3 - S[e + X] : 0, dz = q ? S[q + Z] + S[q + VZ] * 0.3 - S[e + Z] : 0; const l = hyp(dx, dz), m = l > T.at + 2 ? (T.at + 2) / l : 1; dx *= m; dz *= m; S[e + VX] = (dx / w) * TPS; S[e + VZ] = (dz / w) * TPS; dropF(G, S, i, 12, S[e + X] + dx, S[e + Z] + dz, w, 0, 0, T.fall[1]); if (ev) ev.push({ k: 'ffire', f, a: i, id }); }
+      S[e + Y] = Math.max(0, T.high * SIN[Math.round(Math.min(1, n / w) * 2048)]); if (n < w) return; S[e + Y] = 0; S[e + VX] = 0; S[e + VZ] = 0; S[e + HM] = 0; sector(G, S, i, T.fall[1] + 0.35 - T.r - B.radius, 180, T.atk, T.push, T.zone, -1, 'dive', id, null); if (T.ring) ringF(S, i, T.ring[0], T.ring[1], T.ring[2]); if (ev) ev.push({ k: 'fland', f, t: i, id, x: S[e + X], z: S[e + Z], r: T.fall[1] }); end(); return;
+    }
+    case 'beam': halt(S, e); if (n === 1 && ev) ev.push({ k: 'fbeam', f, a: i, id }); if (n <= 4) sector(G, S, i, T.reach, 2, T.atk, T.push, T.zone, -1, 'beam', id, null); break; // 赤い線の向きへ、まっすぐの光線
     case 'drum': halt(S, e); for (let c = 0; c < T.n; c++) if (n === 1 + c * T.gap) { ringF(S, i, T.life, T.atk, T.push); if (ev) ev.push({ k: 'ffire', f, a: i, id }); } break;
     case 'bomb': halt(S, e); S[e + HM] = 0; sector(G, S, i, T.blast, 180, T.atk, T.push, T.zone, -1, 'blast', id, null); S[e + LIVE] = 0; S[e + OUTF] = f; if (ev) ev.push({ k: 'mobdie', f, t: i, id, a: -1, boom: T.blast, x: S[e + X], y: S[e + Y], z: S[e + Z] }); return;
     default:
@@ -1365,7 +1473,8 @@ function bossAI(G, S, i, f, ev) {
   const e = OE + i * ES, T = BOSS[S[e + KIND]], n = ++S[e + AF], act = S[e + ACT], p2 = S[e + U1];
   let t = S[e + TGT]; if (t < 0 || !S[OE + t * ES + LIVE]) { t = pickMan(G, S, e, f); S[e + TGT] = t; } if (t < 0) { halt(S, e); return; }
   const q = lure(S, e, t), dir = face(S, e, q), gap = hyp(S[q + X] - S[e + X], S[q + Z] - S[e + Z]) - T.r - B.radius;
-  if (act === BA.HURT || act === BA.DOWN) { halt(S, e); if (n >= S[e + U3]) { if (T.wall && act === BA.DOWN && (S[e + U8] <= 0 || T.r0)) { S[e + U3] = 0; next(S, e, 5); if (ev) ev.push({ k: 'bmend', f, t: i, id: T.id }); } else if (T.neji && act === BA.DOWN) { S[e + U3] = 0; next(S, e, 5); if (ev) ev.push({ k: 'bwind', f, t: i, id: T.id }); } else rest(G, S, e, T, f); } return; }
+  if (T.hover && act !== 4 && act !== 5) { const y = S[e + Y]; S[e + Y] = q10(act === BA.DOWN ? Math.max(0, y - Math.min(0.4, 0.02 + n * 0.02)) : y + clamp(T.hover.y - y, -0.06, 0.06)); if (y > 0 && !S[e + Y]) boom(ev, f, i, S, e, 'land', 0); } // ういている高さ。止まると、落ちてくる
+  if (act === BA.HURT || act === BA.DOWN) { halt(S, e); if (n >= S[e + U3]) { if (T.wall && act === BA.DOWN && (S[e + U8] <= 0 || T.r0)) { S[e + U3] = 0; next(S, e, 5); if (ev) ev.push({ k: 'bmend', f, t: i, id: T.id }); } else if (T.neji && act === BA.DOWN) { S[e + U3] = 0; next(S, e, 5); if (ev) ev.push({ k: 'bwind', f, t: i, id: T.id }); } else if (T.hover && act === BA.DOWN) { S[e + U3] = 0; next(S, e, 5); } else { if (T.hover && S[e + U8] <= 0) S[e + U8] = junkNeed(G, T); rest(G, S, e, T, f); } } return; } // 衛星：うき上がる途中で部位がこわれても、宇宙ゴミの数は 始めから数え直す
   if (act === BA.ROAR) { halt(S, e); turnTo(S, e, dir, 20); if (n === 40) { if (T.ai === 'fridge') for (let k = 0; k < G.n; k++) S[OE + k * ES + ICE] = 255; if (T.neji) S[e + U8] = T.neji.max; if (ev) ev.push({ k: 'roar', f, t: i, id: T.id }); } if (n >= 76) rest(G, S, e, T, f); return; }
   if (T.neji && act !== 5) { // 動くほど、背中のネジがゆるむ。切れると止まる
     S[e + U8] -= (T.neji.use[act] / 2) * (p2 ? 3 : 2); if (S[e + U8] <= 0) { S[e + U8] = 0; S[e + U3] = T.neji.stop; next(S, e, BA.DOWN); if (ev) ev.push({ k: 'chance', f, t: i, id: T.id }); return; }
@@ -1544,7 +1653,26 @@ const BOSS_AI = {
       return false;
     },
   },
+  // 1=宇宙ゴミを落とす 2=ためた光を、まっすぐ撃つ 3=電波の輪 4=燃えながら突っこむ（後半だけ。後で止まる） 5=また うき上がる 7=ボルトの雨
+  sat: {
+    pick(G, S, e, T, gap, p2) { W[1] = junkN >= 2 ? 0.7 : junkN ? 3 : 9; W[2] = 2.6; W[3] = gap < 7 ? 2.4 : 1.2; W[4] = p2 ? 2.8 : 0; W[7] = 1.8; },
+    act(G, S, e, i, T, act, n, q, dir, gap, p2, f, ev) {
+      if (act !== 4) halt(S, e);
+      if (act === 1) { const m = T.junk, up = scale(m.up, p2), N = m.n + (p2 ? 1 : 0) + (G.n > 3 ? 1 : 0), c = (n - up) / m.gap; turnTo(S, e, dir, 12); if (c >= 0 && c < N && c === Math.floor(c) && junkN < 7) { const w = OE + nthMan(G, S, S[e + TGT] + c) * ES, a = (rnd(G.seed, f, i, 74) * TURN) | 0, r = c % 2 ? 2.6 : 0.4; dropF(G, S, i, 13, S[w + X] + S[w + VX] * 0.3 + SIN[a] * r, S[w + Z] + S[w + VZ] * 0.3 + COS[a] * r, m.fall, m.dmg, m.push, m.r, (rnd(G.seed, f, i, 75) * 3) | 0); if (ev) ev.push({ k: 'ffire', f, a: i, id: T.id, i: c }); } if (n >= up + m.gap * (N - 1) + m.rec) rest(G, S, e, T, f);
+      } else if (act === 2) { const m = T.ray, up = scale(m.up, p2), lk = up - m.lock; if (n < lk) turnTo(S, e, dir, 34); // パネルが1枚こわれるごとに、光が細くなる。後半は2本
+        if (n === lk) { const w = Math.round(m.w * (S[e + U4] > 0 ? 1 : 0.72) * (S[e + U5] > 0 ? 1 : 0.72) * 100) / 100; for (const g of p2 ? [-20, 20] : [0]) { const a = (S[e + DIR] + Math.round(g * DEG) + 4096) & 4080, b = spawnB(S, BK.FOELOB, i, T.id, S[e + X] + SIN[a] * m.l, 0, S[e + Z] + COS[a] * m.l, 0, 0, m.lock, m.dmg, m.push, w, -1); if (b >= 0) { S[b + 17] = 14; S[b + 14] = a >> 4; S[b + 15] = m.lock; } } if (ev) ev.push({ k: 'ffire', f, a: i, id: T.id, ray: 1 }); } if (n >= up + m.rec) rest(G, S, e, T, f);
+      } else if (act === 3) { const m = T.wave, up = scale(m.up, p2), k = S[e + U6] > 0, N = m.n + (p2 ? 1 : 0) - (k ? 0 : 1), c = (n - up) / m.gap; if (c >= 0 && c < N && c === Math.floor(c)) { ringF(S, i, m.life, m.dmg, m.push, k); boom(ev, f, i, S, e, 'wave', 0); } if (n >= up + m.gap * (N - 1) + m.rec) rest(G, S, e, T, f); // アンテナがこわれると、輪が1つへって、混線もしない
+      } else if (act === 4) {
+        const m = T.dive, up = scale(m.up, p2), u = (n - up) / m.air; if (n < up) { halt(S, e); turnTo(S, e, dir, 40); S[e + Y] = q10(S[e + Y] + clamp(m.high - S[e + Y], -0.06, 0.06)); return; }
+        if (n === up) { let x = S[q + X] + S[q + VX] * 0.35, z = S[q + Z] + S[q + VZ] * 0.35; const R = S[H.R] - T.r - 0.4, l = hyp(x, z); if (l > R) { x *= R / l; z *= R / l; } S[e + VX] = ((x - S[e + X]) / m.air) * TPS; S[e + VZ] = ((z - S[e + Z]) / m.air) * TPS; dropF(G, S, i, 12, x, z, m.air, 0, 0, m.r); if (ev) ev.push({ k: 'ffire', f, a: i, id: T.id, dive: 1 }); }
+        if (u < 1) { S[e + Y] = q10(m.high * (1 - u * u)); return; } S[e + Y] = 0; S[e + VX] = 0; S[e + VZ] = 0; S[e + HM] = 0; sector(G, S, i, m.r + 0.35 - T.r - B.radius, 180, m.dmg, m.push, 'head', -1, 'slam', T.id, null); ringF(S, i, m.life, m.dmg2, 2); boom(ev, f, i, S, e, 'land', 0); S[e + U3] = m.open; S[e + U8] = junkNeed(G, T); next(S, e, BA.DOWN); if (ev) ev.push({ k: 'chance', f, t: i, id: T.id, dive: 1 });
+      } else if (act === 7) { const m = T.bolt, up = scale(m.up, p2), N = m.n + (p2 ? 2 : 0), c = (n - up) / m.gap; if (c >= 0 && c < N && c === Math.floor(c)) { const w = OE + nthMan(G, S, S[e + TGT] + c) * ES, a = (rnd(G.seed, f, i, 74) * TURN) | 0, r = c % 3 ? 1.8 : 0; dropF(G, S, i, 2, S[w + X] + S[w + VX] * 0.4 + SIN[a] * r, S[w + Z] + S[w + VZ] * 0.4 + COS[a] * r, m.fall, m.dmg, m.push, m.r); if (ev) ev.push({ k: 'ffire', f, a: i, id: T.id }); } if (n >= up + m.gap * N + m.rec) rest(G, S, e, T, f);
+      } else { const m = T.hover; if (n === 1) boom(ev, f, i, S, e, 'rise', 0); if (n === 20) { S[e + HM] = 0; sector(G, S, i, 1.1, 180, 8, 3.4, 'body', -1, 'touch', T.id, null); } if (n > 20) S[e + Y] = q10(Math.min(m.y, S[e + Y] + m.y / (m.rise - 22))); if (n >= m.rise) { S[e + Y] = q10(m.y); S[e + U8] = junkNeed(G, T); rest(G, S, e, T, f); } }
+    },
+    danger(G, S, b, T, act, n, dx, dz, d, off, p2, o) { if (act === 5 && d < T.r + 1.8 && n < 24) { o[0] = dx / d; o[1] = dz / d; o[3] = n > 6 ? 1 : 0; return true; } return false; }, // うき上がる前に、はなれる（ほかの技は、床の印を見てよける）
+  },
 };
+export const junkNeed = (G, T) => T.hover.n + (G.n > 2 ? 1 : 0) + (G.n > 5 ? 1 : 0); // 迷子の人工衛星：宇宙ゴミを何回当てると落ちてくるか
 // 前からの攻撃をふせぐ相手：からくり武者の畳、かわらガメの甲羅、メリーゴーランドの木馬（まわり全部）
 export const horsesOf = (G, T, S, e) => clamp(Math.ceil((S[e + U8] / wallMax(G, T)) * T.wall.n - 0.001), 0, T.wall.n); // 残っている木馬
 export const merryR = (T, a, n) => (a === BA.DOWN ? Math.max(T.r0, T.r - (T.r - T.r0) * (n / 16)) : a === 5 ? T.r0 + (T.r - T.r0) * clamp((n - T.wall.mend + 40) / 40, 0, 1) : T.r); // 体の大きさ：回っている間は台のふちまで。止まると、まん中の柱だけ（台に乗りこめる）
@@ -1564,17 +1692,19 @@ function foeShot(G, S, b, f, ev) {
     if (hitB(G, S, b, f, ev, sub === 4 ? 'arm' : T.zone || 'body') && sub !== 4) { if (sub === 3) { for (let c = n0; c < phn; c++) { PH[c].pull = 1; PH[c].stun = T.hook.stun; } if (o >= MAXP) S[eo + U3] = 1; } S[b] = 0; return; }
     if (S[b + 8] <= 0 || (sub !== 4 && (inCols(G, S[b + 3], S[b + 5], 0.1) || (G.wall && ((WO[0] = S[b + 3]), (WO[1] = S[b + 5]), G.wall(WO, 0.1)))))) S[b] = 0;
   } else if (k === BK.FOELOB) {
+    if (sub === 12) { if (S[b + 8] <= 0 || !S[eo + LIVE] || S[eo + ACT] !== 4) S[b] = 0; return; } // 自分が落ちてくる所の印だけ（敵の FA.HIT も、衛星の突っこみも 4）
+    if (sub === 14 && (!S[eo + LIVE] || S[eo + ACT] !== 2)) { S[b] = 0; return; } // 衛星の太い光線：撃つ前に落とされたら、出ない
     if (S[b + 8] > 0) return; const x = x0, z = z0;
-    if (sub === 5) { const a = S[b + 14] * 16, m = BOSS[S[b + 2]].beam; for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (!S[q + LIVE] || S[q + Y] > 1.4 || S[q + Y] < -0.5) continue; const dx = S[q + X] - x, dz = S[q + Z] - z, al = dx * SIN[a] + dz * COS[a], pe = dx * COS[a] - dz * SIN[a]; if (Math.abs(al) > m.l + 0.35 || Math.abs(pe) > m.w + 0.35) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'head'; h.type = 'fall'; h.id = S[b + 2]; const s = pe < 0 ? -1 : 1; h.kx = COS[a] * s; h.kz = -SIN[a] * s; h.ox = x; h.oz = z; } } else if (sub === 8) { // 光った鍵盤：たての帯ぜんぶから音波。ジャンプでもよけられる
+    if (sub === 5 || sub === 14) { const a = S[b + 14] * 16, m = sub === 14 ? { l: BOSS[S[b + 2]].ray.l, w: S[b + 11] } : BOSS[S[b + 2]].beam; for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (!S[q + LIVE] || S[q + Y] > 1.4 || S[q + Y] < -0.5) continue; const dx = S[q + X] - x, dz = S[q + Z] - z, al = dx * SIN[a] + dz * COS[a], pe = dx * COS[a] - dz * SIN[a]; if (Math.abs(al) > m.l + 0.35 || Math.abs(pe) > m.w + 0.35) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = sub === 14 ? 'body' : 'head'; h.type = sub === 14 ? 'ray' : 'fall'; h.id = S[b + 2]; const s = pe < 0 ? -1 : 1; h.kx = COS[a] * s; h.kz = -SIN[a] * s; h.ox = x; h.oz = z; } } else if (sub === 8) { // 光った鍵盤：たての帯ぜんぶから音波。ジャンプでもよけられる
       for (let t = 0; t < G.n; t++) { const q = OE + t * ES, dx = S[q + X] - x; if (!S[q + LIVE] || S[q + Y] > 0.55 || S[q + Y] < -0.5 || Math.abs(dx) > S[b + 11] + 0.15) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'legs'; h.type = 'song'; h.id = S[b + 2]; h.kx = dx < 0 ? -1 : 1; h.kz = 0; h.ox = x; h.oz = S[q + Z]; }
     } else if (sub === 9) { // 床の畳がはね上がる。上にいる人を、ボスから遠い方へはね飛ばす
       const a = S[b + 14] * 16, r = S[b + 11] + 0.25; for (let t = 0; t < G.n; t++) { const q = OE + t * ES, dx = S[q + X] - x, dz = S[q + Z] - z; if (!S[q + LIVE] || S[q + Y] > 0.7 || S[q + Y] < -0.5 || Math.abs(dx * SIN[a] + dz * COS[a]) > r || Math.abs(dx * COS[a] - dz * SIN[a]) > r) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'legs'; h.type = 'tatami'; h.id = S[b + 2]; h.kx = SIN[a]; h.kz = COS[a]; h.ox = x - SIN[a]; h.oz = z - COS[a]; }
     } else { blast(G, S, b, x, z, S[b + 11], S[b + 9], S[b + 10]); for (let c = n0; c < phn; c++) { PH[c].zone = sub === 7 ? 'legs' : 'head'; PH[c].type = 'fall'; } }
     if (ev) ev.push({ k: 'fall', f, x, z, r: S[b + 11], id: S[b + 2], sub, dir: S[b + 14] * 16, a: o });
-    if (sub === 7) { const p = FOES[S[b + 2]].pool; S[b] = BK.FOEZONE; S[b + 8] = p[0]; S[b + 11] = p[1]; S[b + 9] = FOES[S[b + 2]].hot || 0; S[b + 10] = 0; S[b + 12] = 0; S[b + 14] = 0; S[b + 15] = 0; } else S[b] = 0;
+    if (sub === 7) { const p = FOES[S[b + 2]].pool; S[b] = BK.FOEZONE; S[b + 8] = p[0]; S[b + 11] = p[1]; S[b + 9] = FOES[S[b + 2]].hot || 0; S[b + 10] = 0; S[b + 12] = 0; S[b + 14] = 0; S[b + 15] = 0; } else if (sub === 13) { S[b] = BK.JUNK; S[b + 8] = BOSS[S[b + 2]].junk.life * 30; S[b + 9] = 0; S[b + 10] = 0; S[b + 11] = JUNKR; S[b + 12] = 0; S[b + 13] = 0; S[b + 15] = 0; S[b + 16] = o; S[b + 17] = S[b + 14]; S[b + 14] = 0; } else S[b] = 0; // 宇宙ゴミは、落ちた後もころがっている
   } else {
     if (sub === 7 && S[b + 9] > 0) { if (S[b + 8] % 24 === 0) for (let t = 0; t < G.n; t++) { const q = OE + t * ES, dx = S[q + X] - x0, dz = S[q + Z] - z0, d = hyp(dx, dz); if (!S[q + LIVE] || S[q + Y] > 0.1 || S[q + INV] > 0 || d > S[b + 11] + 0.2) continue; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = 0; h.zone = 'legs'; h.type = 'tea'; h.id = S[b + 2]; h.soft = true; h.kx = d > 0.1 ? dx / d : 0; h.kz = d > 0.1 ? dz / d : 1; h.ox = x0; h.oz = z0; } // 熱いお茶
-    } else if (sub === 7) { if (S[b + 8] % 6 === 0) for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (S[q + LIVE] && S[q + Y] <= 0.1 && !onStilt(G, S, q) && hyp(S[q + X] - x0, S[q + Z] - z0) < S[b + 11] + 0.2) { S[q + ICE] = Math.max(S[q + ICE], 18); S[q + SLOW] = Math.max(S[q + SLOW], 18); } } } else if (sub === 6) { const R = ringR(S, b); for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (!S[q + LIVE] || (S[b + 12] / 2 ** t) & 1 || S[q + Y] > 0.35 || S[q + Y] < -0.3 || S[q + INV] > 0) continue; const dx = S[q + X] - x0, dz = S[q + Z] - z0, d = hyp(dx, dz); if (Math.abs(d - R) > 0.75) continue; S[b + 12] += 2 ** t; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'legs'; h.type = 'wave'; h.id = S[b + 2]; h.kx = d > 0.1 ? dx / d : 0; h.kz = d > 0.1 ? dz / d : 1; h.ox = x0; h.oz = z0; } }
+    } else if (sub === 7) { if (S[b + 8] % 6 === 0) for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (S[q + LIVE] && S[q + Y] <= 0.1 && !onStilt(G, S, q) && hyp(S[q + X] - x0, S[q + Z] - z0) < S[b + 11] + 0.2) { S[q + ICE] = Math.max(S[q + ICE], 18); S[q + SLOW] = Math.max(S[q + SLOW], 18); } } } else if (sub === 6) { const R = ringR(S, b); for (let t = 0; t < G.n; t++) { const q = OE + t * ES; if (!S[q + LIVE] || (S[b + 12] / 2 ** t) & 1 || S[q + Y] > 0.35 || S[q + Y] < -0.3 || S[q + INV] > 0) continue; const dx = S[q + X] - x0, dz = S[q + Z] - z0, d = hyp(dx, dz); if (Math.abs(d - R) > 0.75) continue; S[b + 12] += 2 ** t; const h = addHit(); h.a = o; h.t = t; h.dmg = S[b + 9]; h.push = S[b + 10]; h.zone = 'legs'; h.type = 'wave'; h.id = S[b + 2]; h.kx = d > 0.1 ? dx / d : 0; h.kz = d > 0.1 ? dz / d : 1; h.ox = x0; h.oz = z0; if (S[b + 13] & 1) h.jam = BOSS[S[b + 2]].wave.jam; } }
     if (S[b + 8] <= 0) S[b] = 0;
   }
 }
@@ -1586,7 +1716,7 @@ const OVERWALL = { blast: 1, hanabi: 1, spring: 1 }; // 上から当たる物は
 function mobHurt(G, S, h, f, ev) {
   if (h.a >= MAXP) return false; const i = h.t, q = OE + i * ES, ea = OE + h.a * ES, kind = S[q + KIND], T = infoOf(kind); let dmg = h.dmg, part = -1, broke = false, mul = 1;
   if (isBoss(kind)) {
-    const act = S[q + ACT]; mul = act === BA.DOWN ? T.down : act === BA.HURT ? BOSS_MUL.hurt : 1; dmg *= mul;
+    const act = S[q + ACT]; mul = act === BA.DOWN ? T.down : act === BA.HURT ? BOSS_MUL.hurt : 1; if (T.hover && S[q + Y] > 1 && h.type !== 'junk') mul *= T.hover.far; if (h.jam && act === BA.WALK) S[q + U2] += 50; dmg *= mul; // ういている衛星には、宇宙ゴミのほかは、少ししか効かない
     const dx = h.ox - S[q + X], dz = h.oz - S[q + Z], side = dx * COS[S[q + DIR]] - dz * SIN[S[q + DIR]];
     if (T.wall && wallUp(T, S, q) && !OVERWALL[h.type] && Math.abs(angDiff(angOf(dx, dz), S[q + DIR])) < T.wall.ang * DEG) { // 前からの攻撃は、畳がふせぐ。4枚ともこわれると、歯車が見えて止まる
       const w = wallMax(G, T) / T.wall.n, c0 = Math.ceil(S[q + U8] / w); S[q + U8] = Math.max(0, Math.round(S[q + U8] - h.dmg - h.rip)); const c1 = Math.ceil(S[q + U8] / w), l = hyp(dx, dz) || 1, x = S[q + X] + (dx / l) * (T.r + 0.3), z = S[q + Z] + (dz / l) * (T.r + 0.3);
@@ -1605,12 +1735,14 @@ function mobHurt(G, S, h, f, ev) {
   } else {
     const heavy = S[q + ACT] === FA.HIT && (T.how === 'rush' || T.how === 'bite'); // 突進している間は止まらない
     if (h.pull) { const dx = S[ea + X] - S[q + X], dz = S[ea + Z] - S[q + Z], d = hyp(dx, dz) || 1; S[q + KX] = 0; S[q + KZ] = 0; knock(S, q, dx / d, dz / d, Math.max(0, d - 1.4)); } else if (h.push > 0 && !h.soft) knock(S, q, h.kx, h.kz, h.push * Math.min(1.6, 90 / T.w) * (heavy ? 0.3 : 1));
-    if (!h.soft && !heavy) { S[q + STUN] = Math.max(S[q + STUN], h.stun || (h.push >= B.bigPush ? 30 : 16)); if (S[q + ACT] !== FA.GO) next(S, q, FA.GO); }
+    if (!h.soft && !heavy) { S[q + STUN] = Math.max(S[q + STUN], h.jam ? 80 : h.grav ? 28 : h.stun || (h.push >= B.bigPush ? 30 : 16)); if (S[q + ACT] !== FA.GO) next(S, q, FA.GO); }
     if (S[q + ACT] === FA.WALK || S[q + ACT] === FA.HOME) next(S, q, FA.GO);
   }
   S[ea + GAU] = Math.min(100, S[ea + GAU] + (h.drill || h.soft ? 1 : B.gaugeHit)); S[q + LAST] = h.a; S[ea + DEALT] = Math.min(65000, S[ea + DEALT] + Math.round(dmg)); S[q + HP] = Math.max(0, Math.round(S[q + HP] - dmg));
   if (ev) ev.push({ k: 'hit', f, a: h.a, t: i, dmg, push: h.push, slot: part, x: S[q + X], y: S[q + Y], z: S[q + Z], type: h.type, id: h.id, soft: h.soft, broke: false, kx: h.kx, kz: h.kz, weak: mul > 1 });
   if (broke && ev) ev.push({ k: 'bbreak', f, t: i, part, id: kind, a: h.a, x: S[q + X], z: S[q + Z] });
+  if (!h.soft && h.type !== 'star' && h.type !== 'junk') starUp(G, S, h.a, i, f, ev);
+  if (h.type === 'junk' && S[q + HP] > 0 && S[q + ACT] !== BA.DOWN && S[q + ACT] !== 4 && S[q + ACT] !== 5) { S[q + U8] = Math.max(0, S[q + U8] - 1); if (!S[q + U8]) { S[q + U3] = T.hover.stop; next(S, q, BA.DOWN); if (ev) ev.push({ k: 'chance', f, t: i, id: kind }); } } // 宇宙ゴミが何回か当たると、落ちてくる
   if (S[q + HP] <= 0) { S[q + LIVE] = 0; S[q + OUTF] = f; S[q + VX] = 0; S[q + VZ] = 0; if (ev) ev.push({ k: 'mobdie', f, t: i, id: kind, a: h.a, x: S[q + X], y: S[q + Y], z: S[q + Z] }); }
   return true;
 }
@@ -1620,13 +1752,13 @@ const AV = [0, 0, 0, 0];
 function avoid(G, S, i, M, L) {
   const e = OE + i * ES, x = S[e + X], z = S[e + Z], sure = (a, c) => rnd(M.k, a, c, 77) < L.av; let ax = 0, az = 0, on = false; AV.fill(0);
   for (let j = 0; j < MAXB; j++) {
-    const b = OB + j * BS, k = S[b], sub = S[b + 17]; if (k < BK.FOE || S[b + 1] < MAXP) continue; const dx = x - S[b + 3], dz = z - S[b + 5], d = hyp(dx, dz) || 0.01;
-    if (k === BK.FOELOB) { if (!sure(j, Math.round(S[b + 3] * 64)) || S[b + 15] - S[b + 8] < L.react * 0.7) continue; if (sub === 5) { const a = S[b + 14] * 16, m = BOSS[S[b + 2]].beam, al = dx * SIN[a] + dz * COS[a], pe = dx * COS[a] - dz * SIN[a]; if (Math.abs(al) < m.l + 0.7 && Math.abs(pe) < m.w + 0.8) { const s = pe < 0 ? -1 : 1; ax += COS[a] * s * 1.5; az -= SIN[a] * s * 1.5; on = true; } } else if (sub === 8) { if (Math.abs(dx) < S[b + 11] + 0.45) { if (S[b + 8] < 9) AV[2] = 1; ax += (dx < 0 ? -1 : 1) * 1.5; on = true; } } else if (d < S[b + 11] + 0.8) { ax += (dx / d) * 1.5; az += (dz / d) * 1.5; on = true; } } else if (k === BK.FOE) { const v = hyp(S[b + 6], S[b + 7]) || 1, al = (dx * S[b + 6] + dz * S[b + 7]) / v, pe = (dx * S[b + 7] - dz * S[b + 6]) / v; if (al < 0 || al / v > 0.5 || Math.abs(pe) > 1.1 || !sure(j, S[b + 1] * 97 + ((S[H.F] + S[b + 8]) | 0))) continue; if (al / v < 0.26) AV[2] = 1; const s = pe < 0 ? -1 : 1; ax += (S[b + 7] / v) * s; az -= (S[b + 6] / v) * s; on = true; } else if (sub === 6) { const g = d - ringR(S, b); if (g > 0 && g < 2.2 && sure(j, 5)) AV[2] = 1; } else if (d < S[b + 11] + 0.6) { ax += dx / d; az += dz / d; on = true; }
+    const b = OB + j * BS, k = S[b], sub = S[b + 17]; if (k < BK.FOE || k > BK.FOEZONE || S[b + 1] < MAXP) continue; const dx = x - S[b + 3], dz = z - S[b + 5], d = hyp(dx, dz) || 0.01;
+    if (k === BK.FOELOB) { if (!sure(j, Math.round(S[b + 3] * 64)) || S[b + 15] - S[b + 8] < L.react * 0.7) continue; if (sub === 5 || sub === 14) { const a = S[b + 14] * 16, m = sub === 14 ? { l: BOSS[S[b + 2]].ray.l, w: S[b + 11] } : BOSS[S[b + 2]].beam, al = dx * SIN[a] + dz * COS[a], pe = dx * COS[a] - dz * SIN[a]; if (Math.abs(al) < m.l + 0.7 && Math.abs(pe) < m.w + 0.8) { const s = pe < 0 ? -1 : 1; ax += COS[a] * s * 1.5; az -= SIN[a] * s * 1.5; on = true; } } else if (sub === 8) { if (Math.abs(dx) < S[b + 11] + 0.45) { if (S[b + 8] < 9) AV[2] = 1; ax += (dx < 0 ? -1 : 1) * 1.5; on = true; } } else if (d < S[b + 11] + 0.8) { ax += (dx / d) * 1.5; az += (dz / d) * 1.5; on = true; } } else if (k === BK.FOE) { const v = hyp(S[b + 6], S[b + 7]) || 1, al = (dx * S[b + 6] + dz * S[b + 7]) / v, pe = (dx * S[b + 7] - dz * S[b + 6]) / v; if (al < 0 || al / v > 0.5 || Math.abs(pe) > 1.1 || !sure(j, S[b + 1] * 97 + ((S[H.F] + S[b + 8]) | 0))) continue; if (al / v < 0.26) AV[2] = 1; const s = pe < 0 ? -1 : 1; ax += (S[b + 7] / v) * s; az -= (S[b + 6] / v) * s; on = true; } else if (sub === 6) { const g = d - ringR(S, b); if (g > 0 && g < 2.2 && sure(j, 5)) AV[2] = 1; } else if (d < S[b + 11] + 0.6) { ax += dx / d; az += dz / d; on = true; }
   }
   for (let m = MAXP; m < ME; m++) {
     const b = OE + m * ES, kind = S[b + KIND]; if (!S[b + LIVE] || !kind) continue; const n = S[b + AF], a = S[b + ACT]; if (n < L.react * 0.8 || !sure(m * 16 + a, S[H.F] - n)) continue; const dx = x - S[b + X], dz = z - S[b + Z], d = hyp(dx, dz) || 0.01, off = angDiff(angOf(dx, dz), S[b + DIR]), T = infoOf(kind);
     if (T.touch && wallUp(T, S, b) && d < T.r + B.radius + 0.45) { ax += (dx / d) * 1.3; az += (dz / d) * 1.3; on = true; }
-    if (isBoss(kind)) { const o2 = AV[2]; AV[0] = AV[1] = 0; if (a > 0 && a < 8 && BOSS_AI[T.ai].danger(G, S, b, T, a, n, dx, dz, d, off, S[b + U1], AV)) { ax += AV[0] * 1.2; az += AV[1] * 1.2; on = true; } AV[2] = AV[2] || o2; } else if ((a === FA.UP || a === FA.HIT) && d < 5.5 && T.how !== 'shoot' && T.how !== 'lob' && T.how !== 'drop' && T.how !== 'toss') { const s = off > 0 ? 1 : -1, fx = SIN[S[b + DIR]], fz = COS[S[b + DIR]]; if (T.how === 'bomb' || T.how === 'drum') { ax += dx / d; az += dz / d; on = true; } else if (Math.abs(off) < 700) { ax += fz * s; az -= fx * s; on = true; } }
+    if (isBoss(kind)) { const o2 = AV[2]; AV[0] = AV[1] = 0; if (a > 0 && a < 8 && BOSS_AI[T.ai].danger(G, S, b, T, a, n, dx, dz, d, off, S[b + U1], AV)) { ax += AV[0] * 1.2; az += AV[1] * 1.2; on = true; } AV[2] = AV[2] || o2; } else if ((a === FA.UP || a === FA.HIT) && (d < 5.5 || T.how === 'beam') && T.how !== 'shoot' && T.how !== 'lob' && T.how !== 'drop' && T.how !== 'toss' && T.how !== 'dive') { const s = off > 0 ? 1 : -1, fx = SIN[S[b + DIR]], fz = COS[S[b + DIR]]; if (T.how === 'bomb' || T.how === 'drum') { ax += dx / d; az += dz / d; on = true; } else if (Math.abs(off) < (T.how === 'beam' ? 1400 / (d + 1) + 60 : 700)) { ax += fz * s; az -= fx * s; on = true; } }
   }
   if (!on && !AV[2]) return null; AV[0] = ax; AV[1] = az; return AV;
 }
@@ -1636,9 +1768,9 @@ export function makeMobs(G, boss) {
   if (boss && BOSS[boss].pillar) { const [r, w] = BOSS[boss].pillar, c = Math.round(r * 0.70710678 * 1024) / 1024; G.cols = [[c, c, w], [-c, c, w], [-c, -c, w], [c, -c, w]]; } // 柱4本
   return {
     home, boss: boss || 0, shot: foeShot, hurt: mobHurt, avoid,
-    rad: (S, t) => { const e = OE + t * ES, T = infoOf(S[e + KIND]); return T.r0 ? merryR(T, S[e + ACT], S[e + AF]) : T.r; }, weight: (S, t) => { const k = S[OE + t * ES + KIND]; return isBoss(k) ? 5000 : infoOf(k).w; }, tall: (S, t) => isBoss(S[OE + t * ES + KIND]), fixed: () => false,
+    rad: (S, t) => { const e = OE + t * ES, T = infoOf(S[e + KIND]); return T.r0 ? merryR(T, S[e + ACT], S[e + AF]) : T.r; }, weight: (S, t) => { const k = S[OE + t * ES + KIND]; return isBoss(k) ? 5000 : infoOf(k).w; }, tall: (S, t) => { const k = S[OE + t * ES + KIND]; return isBoss(k) && !(BOSS[k].hover && S[OE + t * ES + Y] > 1); }, fixed: () => false,
     cleared: (S) => { for (let i = MAXP; i < ME; i++) if (isBoss(S[OE + i * ES + KIND]) && S[OE + i * ES + LIVE]) return false; return true; },
-    init(S) { if (boss) { const e = this.spawn(S, 0, boss, 0, 2.5, 2048), T = BOSS[boss], n = G.n; S[e + HPM] = Math.round(T.hp * (1 + BOSS_HP * (n - 1))); S[e + HP] = S[e + HPM]; for (let k = 0; k < 4; k++) S[e + U4 + k] = Math.round(T.parts[k] * (1 + BOSS_PART * (n - 1))); S[e + U2] = 50; if (T.neji) S[e + U8] = T.neji.max; if (T.wall) S[e + U8] = wallMax(G, T); } },
+    init(S) { if (boss) { const e = this.spawn(S, 0, boss, 0, 2.5, 2048), T = BOSS[boss], n = G.n; S[e + HPM] = Math.round(T.hp * (1 + BOSS_HP * (n - 1))); S[e + HP] = S[e + HPM]; for (let k = 0; k < 4; k++) S[e + U4 + k] = Math.round(T.parts[k] * (1 + BOSS_PART * (n - 1))); S[e + U2] = 50; if (T.neji) S[e + U8] = T.neji.max; if (T.wall) S[e + U8] = wallMax(G, T); if (T.hover) { S[e + U8] = junkNeed(G, T); S[e + Y] = q10(T.hover.y); } } },
     front(S, t, x, z) { const q = OE + t * ES, k = S[q + KIND], T = infoOf(k), g = isBoss(k) ? (T.wall && !T.r0 && wallUp(T, S, q) ? T.wall.ang : 0) : T.guard && shellUp(T, S, q) ? T.guard : 0; if (!g) return 0; const o = angDiff(angOf(x - S[q + X], z - S[q + Z]), S[q + DIR]); return Math.abs(o) < (g + 8) * DEG ? (o < 0 ? -1 : 1) : 0; }, // いま前から打つと、ふせがれるか（0=ふせがれない ±1=横へ回る近い方）
     spawn(S, j, kind, x, z, dir) { const e = OE + (MAXP + j) * ES, T = infoOf(kind); S.fill(0, e, e + ES); for (let s = 0; s < 6; s++) S[e + SL + s] = -1; S[e + LIVE] = 1; S[e + KIND] = kind; S[e + X] = q10(x); S[e + Z] = q10(z); S[e + Y] = q10(T.fly || 0); S[e + DIR] = dir & 4095; S[e + HP] = S[e + HPM] = T.hp; S[e + TGT] = -1; S[e + LAST] = -1; home[j * 2] = x; home[j * 2 + 1] = z; return e; },
     think(G2, S, f, tf, ev) {
@@ -1711,10 +1843,15 @@ function rangeOf(d) { // 体と体のすき間がこの範囲なら当たりそ�
     case 'decoy': return [0, 3.2];
     case 'orbit': return [0, 2.6];
     case 'lift': return [0, d.reach + 0.35];
+    case 'jam': return [0, d.reach - 1.5];
+    case 'boost': return [0, d.reach + 0.1]; // 相手に背を向けて飛び、後ろの炎を当てる
+    case 'hole': return [0.8, d.reach - 0.8];
+    case 'laser': return [0, d.reach];
+    case 'panel': return [1.8, d.reach - 1.5];
     default: return [9, 0];
   }
 }
-const baseDmg = (d) => (d.type === 'drill' ? d.dmg * d.sp.hits * 0.85 : d.type === 'shot' ? d.dmg * d.sp.n : d.type === 'boomer' ? d.dmg * 1.5 : d.type === 'magnet' ? d.dmg + d.sp.rip * 0.6 : d.type === 'combo' ? d.dmg * 2.2 : d.type === 'lottery' ? 60 : d.type === 'lob' ? d.dmg * 1.2 : d.type === 'mine' ? d.dmg * 0.6 : d.type === 'keys' ? d.dmg * 3 : d.type === 'organ' ? d.dmg * 3.2 : d.type === 'zip' ? d.dmg * 1.25 : d.type === 'hanabi' ? d.dmg * 1.5 : d.type === 'pop' ? d.dmg * d.sp.n * 1.8 : d.type === 'orbit' ? d.dmg * 3.2 : d.dmg);
+const baseDmg = (d) => (d.type === 'drill' ? d.dmg * d.sp.hits * 0.85 : d.type === 'shot' ? d.dmg * d.sp.n : d.type === 'boomer' ? d.dmg * 1.5 : d.type === 'magnet' ? d.dmg + d.sp.rip * 0.6 : d.type === 'combo' ? d.dmg * 2.2 : d.type === 'lottery' ? 60 : d.type === 'lob' ? d.dmg * 1.2 : d.type === 'mine' ? d.dmg * 0.6 : d.type === 'keys' ? d.dmg * 3 : d.type === 'organ' ? d.dmg * 3.2 : d.type === 'zip' ? d.dmg * 1.25 : d.type === 'hanabi' ? d.dmg * 1.5 : d.type === 'pop' ? d.dmg * d.sp.n * 1.8 : d.type === 'orbit' ? d.dmg * 3.2 : d.type === 'jam' ? d.dmg + 70 : d.type === 'hole' ? d.dmg * 1.9 : d.type === 'laser' ? d.dmg * 7 : d.type === 'panel' ? d.dmg * 1.15 : d.dmg);
 
 export function cpuInput(G, S, i, M, out, o) {
   out[o] = 0; out[o + 1] = 0; out[o + 2] = 0;
@@ -1737,7 +1874,8 @@ export function cpuInput(G, S, i, M, out, o) {
   // --- 拾う時間（相棒戦） ---
   if (tf < -10) { cpuPick(G, S, i, M, out, o); return; }
   if (t < 0) { if (r > 3) out[o] = 1 + ((angOf(-x, -z) >> 6) & 63); return; }
-  const q = OE + t * ES, lu = decoyFor(S, e, t), wx0 = lu >= 0 && rnd(M.k, Math.round(S[lu + 3] * 64), t, 80) < (L.fool == null ? 1 : L.fool) ? lu + 3 : q, dx = S[wx0 + X] - x, dz = S[wx0 + Z] - z, dist = hyp(dx, dz), gap = dist - B.radius - radOf(G, S, t), ta = angOf(dx, dz);
+  const q = OE + t * ES, hv = t >= MAXP && S[q + Y] > 1 && isBoss(S[q + KIND]), jk = hv ? junkNear(S, x, z, 40) : -1; // hv=高くういている衛星。その間は、宇宙ゴミ（jk）をねらう
+  const lu = decoyFor(S, e, t), wx0 = jk >= 0 ? jk + 3 : lu >= 0 && rnd(M.k, Math.round(S[lu + 3] * 64), t, 80) < (L.fool == null ? 1 : L.fool) ? lu + 3 : q, dx = S[wx0 + X] - x, dz = S[wx0 + Z] - z, dist = hyp(dx, dz), gap = dist - B.radius - (jk >= 0 ? JUNKR : radOf(G, S, t)), ta = angOf(dx, dz);
   let btn = 0, mx = 0, mz = 0; const ux = dist > 0.01 ? dx / dist : 0, uz = dist > 0.01 ? dz / dist : 1;
   const act = S[e + ACT], free = S[e + STUN] <= 0;
   if (S[e + GAU] >= 99) M.full++; else M.full = 0;
@@ -1777,7 +1915,7 @@ export function cpuInput(G, S, i, M, out, o) {
   }
 
   if (S[e + Y] > 0.4 && S[e + VY] < 0.5 && !(M.airAtk > 0) && (M.k + (f >> 7)) % 3 && M.guard <= 0) { const k = S[e + SL + BACK]; if (k >= 0 && G.inst[k].def.sp.glide) btn |= BTN.BACK; } // 番傘は、空中で時々開く
-  if (act === BACK + 1 && M.org > 0 && !S[e + CMB]) { const k = S[e + SL + BACK], g = k >= 0 ? G.inst[k] : null; if (g && g.def.type === 'organ' && gap < organR(g.def, g.p7, S[e + AF]) + 1.6 && Math.abs(angDiff(ta, S[e + DIR])) < 560) { M.org--; btn |= BTN.BACK; } } // オルガンは、届きそうな間、押し続ける
+  if (act === BACK + 1 && M.org > 0 && !S[e + CMB]) { const k = S[e + SL + BACK], g = k >= 0 ? G.inst[k] : null; if (g && g.def.type === 'organ' && gap < organR(g.def, g.p7, S[e + AF]) + 1.6 && Math.abs(angDiff(ta, S[e + DIR])) < 560) { M.org--; btn |= BTN.BACK; } else if (g && g.def.type === 'panel' && (S[e + BKT] < 96 || Math.abs(angDiff(ta, S[e + DIR])) > 110) && !(gap < 1.4 && S[e + BKT] > 45)) { M.org--; btn |= BTN.BACK; } } // オルガンは、届きそうな間、押し続ける。パネルは、たまって、向きが合うまで
 
   // --- 攻める ---
   if (M.wait > 0) M.wait--;
@@ -1798,7 +1936,7 @@ export function cpuInput(G, S, i, M, out, o) {
       if (k >= 0 && S[e + CD + s] <= 0 && rr(M) < L.chain) btn |= 1 << s;
     }
   }
-  if (free && !act && M.wait <= 0 && M.guard <= 0 && !onAir && !S[e + LAND] && S[q + INV] < 14) {
+  if (free && !act && M.wait <= 0 && M.guard <= 0 && !onAir && !S[e + LAND] && S[q + INV] < 14 && S[e + JAM] <= 0) {
     let bs = 6, bslot = -1, bdir = -1;
     const stunned = S[q + STUN], oact = S[q + ACT], od = oact ? (t < MAXP ? defOf(G, S, q, oact) : null) : null;
     const orec = od && od.f && S[q + AF] >= od.f[0] + od.f[1] ? od.f[0] + od.f[1] + od.f[2] - S[q + AF] : 0;
@@ -1807,12 +1945,12 @@ export function cpuInput(G, S, i, M, out, o) {
         const k = S[e + SL + s]; if (k < 0) continue; d = G.inst[k].def; if (d.type === 'passive' || d.type === 'shield' || d.type === 'wind' || S[e + CD + s] > 0) continue;
         const g = gaugeNeed(G.inst[k]); if (g > 0 && S[e + GAU] < g) continue;
       }
-      if (d.type === 'dash' && S[e + DCH] <= 0) continue;
-      const rg = rangeOf(d); if (gap < rg[0] || gap > rg[1]) continue;
-      const su = d.f ? d.f[0] : 8, proj = d.type === 'shot' || d.type === 'boomer' || d.type === 'lob' || d.type === 'hanabi';
+      if (d.type === 'dash' && S[e + DCH] <= 0) continue; if (hv && jk < 0 && d.type !== 'shot' && d.type !== 'boomer' && d.type !== 'pop' && d.type !== 'keys' && d.type !== 'laser') continue; // 高くういている間は、なぐっても とどかない
+      const rg = rangeOf(d); if (gap < rg[0] || gap > rg[1]) continue; if (d.type === 'panel' && gap < 3.2 && stunned < 26 && orec < 26 && jk < 0) continue;
+      const su = d.f ? d.f[0] : 8, proj = d.type === 'shot' || d.type === 'boomer' || d.type === 'lob' || d.type === 'hanabi' || d.type === 'hole';
       let pr = clamp(1.06 - su * 0.018, 0.35, 0.95); if (proj) pr *= clamp(1.05 - gap * 0.055, 0.3, 1); if (d.type === 'gust' || d.type === 'magnet' || d.type === 'hook' || d.type === 'zip') pr = Math.min(0.95, pr + 0.1);
-      if (stunned >= su - 2) pr = 1; else if (orec >= su * 0.6) pr = Math.max(pr, 0.93);
-      if (d.type !== 'ring' && d.type !== 'roll' && Math.abs(angDiff(ta, S[e + DIR])) > 700 && d.type !== 'dash') pr *= 0.6;
+      if (t < MAXP && S[q + JAM] > 20) pr = Math.min(0.97, pr * 1.2); if (stunned >= su - 2) pr = 1; else if (orec >= su * 0.6) pr = Math.max(pr, 0.93);
+      if (d.type !== 'ring' && d.type !== 'roll' && Math.abs(angDiff(ta, S[e + DIR])) > 700 && d.type !== 'dash' && d.type !== 'boost') pr *= 0.6;
       let val = baseDmg(d) * D[i * DS + 3] * (S[e + MWB] ? 1.4 : 1) * 0.8; if (d.sp.rust) val *= d.sp.rustMul[S[e + RST]]; if (fr && !OVERWALL[d.type === 'lob' ? 'blast' : d.type]) val *= isBoss(S[q + KIND]) ? 0.7 : 0.1; // 前からふせがれる時は、横へ回ってから打つ
       // 押し出して場外にできるか
       const push = d.type === 'combo' ? d.sp.push3 * 0.6 : d.push, kn = push * (t < MAXP ? D[t * DS + 2] : 0.3);
@@ -1821,7 +1959,7 @@ export function cpuInput(G, S, i, M, out, o) {
         if (pr2 > S[H.R] - 0.1) { const wall = S[OF + fenceIdx(px, pz)] > 0; val += (wall ? 30 : 420) * L.push; } else val += push * 5;
       }
       // 自分が落ちないか
-      const go = d.type === 'headbutt' ? (d.sp.lunge || 2.5) : d.type === 'dash' ? (d.sp.back ? 0 : d.sp.dist + (d.sp.rise ? 1.4 : 0)) : d.type === 'charge' ? Math.min(13.9, gap + 1.5) : d.type === 'roll' ? 5 : 0;
+      const go = d.type === 'headbutt' ? (d.sp.lunge || 2.5) : d.type === 'dash' ? (d.sp.back ? 0 : d.sp.dist + (d.sp.rise ? 1.4 : 0)) : d.type === 'charge' ? Math.min(13.9, gap + 1.5) : d.type === 'roll' ? 5 : d.type === 'boost' ? -d.sp.dist - 0.8 : 0;
       if (go && !G.boss && !G.island) {
         const hx = x + ux * go, hz = z + uz * go; if (hyp(hx, hz) > R - 0.5 && !(fenced && S[OF + fenceIdx(hx, hz)] > 0) && rr(M) < L.edge) { if (d.type !== 'dash' || gap > d.sp.dist - 1) continue; val *= 0.5; }
         if (d.type === 'charge') { const fx = x + ux * 13.9, fz = z + uz * 13.9; if (hyp(fx, fz) > R - 0.5) pr *= 0.75; if (pr < 0.6 && stunned < 8) continue; }
@@ -1829,11 +1967,11 @@ export function cpuInput(G, S, i, M, out, o) {
       if (gaugeNeedOf(G, S, e, s) > 0 && pr < 0.72 && M.full < 240 && val < 400) continue; // 必殺技は当たりそうな時まで取っておく
       if (d.sp.fragile && gap < 1.2) val *= 0.8;
       const score = (val * pr * (0.75 + rr(M) * 0.5)) / Math.sqrt((d.f ? d.f[0] + d.f[1] + d.f[2] : 30) / 30);
-      if (score > bs) { bs = score; bslot = s; bdir = d.type === 'dash' || d.type === 'spring' ? 1 : 0; }
+      if (score > bs) { bs = score; bslot = s; bdir = d.type === 'dash' || d.type === 'spring' ? 1 : d.type === 'boost' ? -1 : 0; }
     }
     if (bslot >= 0) {
       if (rr(M) < L.p) {
-        btn |= 1 << bslot; if (bslot === BACK) M.org = 20 + rr(M) * 170; if (bdir === 1) { M.mv = dirTo(M, ux, uz); M.mvT = 5; if (bslot === LEGS && G.inst[S[e + SL + LEGS]].def.type === 'spring' && gap < 2.6) M.mv = gap < 0.9 ? 0 : M.mv + 64; }
+        btn |= 1 << bslot; if (bslot === BACK) M.org = G.inst[S[e + SL + BACK]].def.type === 'panel' ? 52 + rr(M) * 44 : 20 + rr(M) * 170; if (bdir === -1) { M.mv = dirTo(M, -ux, -uz); M.mvT = 5; } if (bdir === 1) { M.mv = dirTo(M, ux, uz); M.mvT = 5; if (bslot === LEGS && G.inst[S[e + SL + LEGS]].def.type === 'spring' && gap < 2.6) M.mv = gap < 0.9 ? 0 : M.mv + 64; }
         M.wait = L.wait[0] + rr(M) * (L.wait[1] - L.wait[0]);
       } else M.wait = 6 + rr(M) * L.wait[0];
     } else if (gap > 0.9 && gap < 2.6 && hasJump(G, S, e) && rr(M) < L.jump * 0.25 && armReady(G, S, e, 0) >= 0 && r < R - 2) { // とびこみ
@@ -1854,7 +1992,7 @@ export function cpuInput(G, S, i, M, out, o) {
     }
     if (!any) want = 3.6;
     let ap = clamp((gap - want) * 0.9, -1, 1); if (S[q + INV] > 10 && gap < 3) ap = -0.7;
-    if (S[q + STUN] > 6 && any) ap = 1;
+    if (S[q + STUN] > 6 && any) ap = 1; if (S[e + JAM] > 0) ap = gap < 5 ? -0.9 : 0; else if (hv) ap = jk >= 0 ? clamp((gap - 0.5) * 0.9, -0.6, 1) : clamp((gap - 3) * 0.6, -0.8, 0.8); // 混線している間は、にげる
     let st = (Math.abs(ap) < 0.45 ? 0.85 : 0.35) * M.side * L.aim; if (fr && rnd(M.k, f >> 7, t, 79) < L.av) { ap = clamp((gap - 1.1) * 0.8, -0.8, 0.8); st = -fr * 1.25; } // 前からの攻撃をふせぐ相手は、後ろへ回る
     mx = ux * ap + uz * st; mz = uz * ap - ux * st;
     if (!G.boss && !G.island && L.push > 0.3) { // 相手を端の側に置くように回りこむ
@@ -1871,6 +2009,7 @@ export function cpuInput(G, S, i, M, out, o) {
     if (G.stage.coast && !G.boss && tf >= 0) { const c = coasterAt(G, tf); if (c[0] && (c[0] === 2 || c[1] > L.react * 1.5)) { const sx = SIN[c[2]], cz = COS[c[2]], pe = x * cz - z * sx - c[3]; if (Math.abs(pe) < 1.7 && rnd(M.k, (tf / G.stage.coastT) | 0, 3, 81) < L.av) { const s = pe < 0 ? -1 : 1; mx = mx * 0.3 + cz * s * 1.6; mz = mz * 0.3 - sx * s * 1.6; } } } // コースターの通り道から、はなれる
     // 薬品の床と、びっくり箱をよける
     for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] !== BK.BOX || S[b + 13] & 16 || !foe(G, S[b + 1], i) || rnd(M.k, j, Math.round(S[b + 9]), 78) > L.av * 0.9) continue; const px = x - S[b + 3], pz = z - S[b + 5], pl = hyp(px, pz) || 1; if (pl < 2.6) { const w = pl < 1.9 ? 1.6 : 0.8; mx += (px / pl) * w - (pz / pl) * M.side * 0.7; mz += (pz / pl) * w + (px / pl) * M.side * 0.7; } }
+    for (let j = 0; j < MAXB; j++) { const b = OB + j * BS, k = S[b]; if ((k !== BK.SAT && k !== BK.STAR && !(k === BK.HOLE && S[b + 14])) || !foe(G, S[b + 1], i) || rnd(M.k, j, S[b + 1], 82) > L.av * 1.1) continue; const px = x - S[b + 3], pz = z - S[b + 5], pl = hyp(px, pz) || 0.1, w = k === BK.HOLE ? PARTS[S[b + 2]].sp.pull + 0.4 : S[b + 11] + 1.5; if (pl < w) { const g = k === BK.SAT ? 2.2 : 1.7; mx += (px / pl) * g; mz += (pz / pl) * g; } } // 光の柱・流れ星の印・ブラックホールから、はなれる
     for (let j = 0; j < MAXB; j++) { const b = OB + j * BS; if (S[b] !== BK.POOL || !foe(G, S[b + 1], i)) continue; const px = x - S[b + 3], pz = z - S[b + 5], pl = hyp(px, pz) || 1; if (pl < S[b + 11] + 1) { mx += (px / pl) * 1.2; mz += (pz / pl) * 1.2; } }
     M.mv = hyp(mx, mz) > 0.22 ? dirTo(M, mx, mz) : 0;
     const lk = S[e + SL + LEGS]; if (lk >= 0 && G.inst[lk].def.sp.mirror && M.mv && rr(M) < 0.09) M.mv = 1 + ((64 - (M.mv - 1)) & 63); // あべこべ靴でまちがえる
@@ -1885,10 +2024,10 @@ export function cpuInput(G, S, i, M, out, o) {
   if (M.press) { if (S[e + PREV] & M.press) btn &= ~M.press; else { if (M.press === BTN.LEGS && !(r > R - 0.9 && !fenced)) { if (M.airAtk && M.mvJ) { M.mvJ = 0; M.mv = 0; out[o] = 0; S[e + LAND] || (M.leap = 1); } else out[o] = 0; } btn |= M.press; M.press = 0; } } else if (M.leap && onAir) { out[o] = dirTo(M, ux, uz); M.mv = out[o]; M.mvT = 12; M.leap = 0; }
   // バネで跳んでいる間は、相手の真上に落ちるように動く
   if (onAir && act === LEGS + 1 && S[e + SL + LEGS] >= 0 && G.inst[S[e + SL + LEGS]].def.type === 'spring') {
-    const vy = S[e + VY], left = (vy + Math.sqrt(Math.max(0, vy * vy + 50 * S[e + Y]))) / 25 + 0.02, wx = dx + S[q + VX] * left * 0.6 - S[e + VX] * left, wz = dz + S[q + VZ] * left * 0.6 - S[e + VZ] * left;
+    const vy = S[e + VY], gr = G.stage.grav && !G.boss && tf >= 0 ? 25 * gravAt(G, tf)[2] : 25, left = (vy + Math.sqrt(Math.max(0, vy * vy + 2 * gr * S[e + Y]))) / gr + 0.02, wx = dx + S[q + VX] * left * 0.6 - S[e + VX] * left, wz = dz + S[q + VZ] * left * 0.6 - S[e + VZ] * left;
     out[o] = hyp(wx, wz) > 0.35 ? dirTo(M, wx, wz) : 0; M.mv = out[o]; M.mvT = 1;
   }
-  { const k = S[e + SL + BACK]; if (S[e + Y] < -0.05 && !G.island && k >= 0 && G.inst[k].def.type === 'float') { if (S[e + BKT] <= 0 && S[e + CD + BACK] <= 0) btn = S[e + PREV] & BTN.BACK ? 0 : BTN.BACK; else btn &= ~BTN.BACK; out[o] = dirTo(M, -x, -z); } } // 場外に落ちかけた時の風船
+  { const k = S[e + SL + BACK]; if (S[e + Y] < -0.05 && !G.island && k >= 0 && G.inst[k].def.type === 'float') { if (S[e + BKT] <= 0 && S[e + CD + BACK] <= 0) btn = S[e + PREV] & BTN.BACK ? 0 : BTN.BACK; else btn &= ~BTN.BACK; out[o] = dirTo(M, -x, -z); } else if (S[e + Y] < -0.05 && !G.island && k >= 0 && G.inst[k].def.type === 'boost' && S[e + CD + BACK] <= 0) { btn = S[e + PREV] & BTN.BACK ? 0 : BTN.BACK; out[o] = dirTo(M, -x, -z); } } // 場外に落ちかけた時の風船とブースター
   // 場外に落ちかけた時のバネ
   if (S[e + Y] < -0.1 && S[e + SL + LEGS] >= 0 && G.inst[S[e + SL + LEGS]].def.type === 'spring') { btn = S[e + PREV] & BTN.LEGS ? 0 : BTN.LEGS; out[o] = dirTo(M, -x, -z); }
   else if (r > S[H.R] - 0.2 && !G.island && !fenced) out[o] = dirTo(M, -x, -z);
