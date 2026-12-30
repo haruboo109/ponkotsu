@@ -331,6 +331,7 @@ function applyHit(G, S, h, f, ev) {
   const byP = h.a < MAXP, ea = OE + h.a * ES;
   const slot = zoneSlot(G, S, h, f);
   let dmg = h.dmg, push = h.push * D[h.t * DS + 2]; if (GP !== 1) push *= GP; if (S[q + FLT] > 0) push *= 1.35; if (S[q + STK] > 0) push *= 0.12; // 重力がへっている時・ういている時は遠くへ、磁石ぐつでくっついている時は、ほとんど飛ばされない
+  if (h.type === 'lift') { const L = liftIn(G, S, fightFrame(G, S)), b = S[q + X] * h.kx + S[q + Z] * h.kz, c = b * b - S[q + X] * S[q + X] - S[q + Z] * S[q + Z] + L * L; push = Math.min(push, c > 0 ? Math.max(0, Math.sqrt(c) - b) : 0); } // 観覧車で落とした後の押し出しは、舞台の中で止まる
   const guard = 1 - D[h.t * DS + 5];
   S[q + NOH] = 0;
   if (byP) { S[ea + GAU] = Math.min(100, S[ea + GAU] + (h.drill || h.soft ? 1 : B.gaugeHit)); S[q + LAST] = h.a; }
@@ -742,15 +743,17 @@ function runAct(G, S, i, mv, f, tf, ev, bt) {
       }
       break;
     case 'orbit': if (n === s && live) { S[e + BKT] = Math.round(d.sp.time * TPS * (p7 ? 1.3 : 1)); if (ev) ev.push({ k: 'orbit', f, t: i, id: d.id }); } break; // 木馬が回り始める。当たるのは orbit()
-    case 'lift': { // 真夜中の観覧車：前の相手をゴンドラに乗せて、頭の上をこえて、後ろへ落とす。CMB=乗せた相手+1（30=落とした後）
-      const c = S[e + CMB], k = n - s - a, fx = SIN[S[e + DIR]], fz = COS[S[e + DIR]];
+    case 'lift': { // 真夜中の観覧車：前の相手をゴンドラに乗せて、頭の上をこえて、後ろへ落とす（端では、横へ。これだけで場外にはしない）。CMB=乗せた相手+1（30=落とした後）
+      const c = S[e + CMB], k = n - s - a;
       if (!c) {
         if (on && live) { const n0 = phn; if (sector(G, S, i, d.reach, d.ang, M() * d.sp.tip, 0, 'arm', slot, type, d.id, { stun: 24 })) { used(); let got = -1; for (let j = n0; j < phn; j++) { const h = PH[j], q = OE + h.t * ES; if (got < 0 && h.t < MAXP && S[q + INV] <= 0 && S[q + GRD] <= 0) { got = h.t; continue; } h.dmg = M() * 0.75; h.push = d.push; h.stun = 0; h.type = 'slam'; } if (got >= 0) { S[e + CMB] = got + 1; S[e + AF] = s + a - 1; if (ev) ev.push({ k: 'lift', f, a: i, t: got, id: d.id }); } } }
         if (k >= r) done = true;
       } else if (c < 30) {
         const t = c - 1, q = OE + t * ES, C = d.sp.carry * (p7 ? 1.75 : 1), u = clamp((k + 1) / C, 0, 1), w = liftAng(u, p7);
         if (!S[q + LIVE]) { S[e + CMB] = 30; S[e + AF] = s + a - 1; break; }
-        S[q + X] = S[e + X] + fx * d.sp.far * COS[w & 4095]; S[q + Z] = S[e + Z] + fz * d.sp.far * COS[w & 4095]; S[q + Y] = Math.max(0, S[e + Y]) + Math.max(0.02, liftY(d, w, p7)); S[q + VX] = S[q + VZ] = S[q + VY] = S[q + KX] = S[q + KZ] = 0; stopAct(S, q); S[q + STUN] = Math.max(S[q + STUN], 4);
+        const L = liftIn(G, S, tf + C - k), tn = liftTurn(S, e, L, d.sp.far + d.sp.room); if (tn) { const s0 = smooth(k / d.sp.turn), s1 = smooth((k + 1) / d.sp.turn); S[e + DIR] = (S[e + DIR] + clamp(Math.round(s0 < 1 ? (tn * (s1 - s0)) / (1 - s0) : tn), -110, 110) + 4096) & 4095; } // 後ろに落とす場所が無い時は、横へ向きを変えながら運ぶ
+        const fx = SIN[S[e + DIR]], fz = COS[S[e + DIR]], R1 = L + (S[H.R] - 0.3 - L) * (1 - u); let px = S[e + X] + fx * d.sp.far * COS[w & 4095], pz = S[e + Z] + fz * d.sp.far * COS[w & 4095]; const pr = hyp(px, pz); if (pr > R1) { px *= R1 / pr; pz *= R1 / pr; } // 運んでいる間も、舞台の上から出ない
+        S[q + X] = px; S[q + Z] = pz; S[q + Y] = Math.max(0, S[e + Y]) + Math.max(0.02, liftY(d, w, p7)); S[q + VX] = S[q + VZ] = S[q + VY] = S[q + KX] = S[q + KZ] = 0; stopAct(S, q); S[q + STUN] = Math.max(S[q + STUN], 4);
         if (k + 1 >= C) { S[e + CMB] = 30; S[e + AF] = s + a - 1; if (live) { const h = addHit(); h.a = i; h.t = t; h.dmg = M() * (p7 ? 1.25 : 1); h.push = d.push; h.zone = 'head'; h.slot = slot; h.type = 'lift'; h.id = d.id; h.kx = -fx; h.kz = -fz; h.ox = S[q + X] + SIN[S[q + DIR]]; h.oz = S[q + Z] + COS[S[q + DIR]]; h.air = true; if (ev) ev.push({ k: 'drop', f, a: i, t, id: d.id, x: S[q + X], z: S[q + Z] }); } }
       } else if (k >= r) done = true;
       break;
@@ -808,6 +811,14 @@ function runAct(G, S, i, mv, f, tf, ev, bt) {
   }
 }
 // 観覧車で運ぶ道すじ（u=0〜1）。前からゆっくり上がって、頭の上をこえたら、後ろへ一気に落ちる。+7は、頭の上でもう1周
+// 落としてよい所の半径（tf に落として、その1.25秒後までに くずれる床は、のぞく）と、後ろへ need m の空きができるまで、あとどれだけ向きを変えるか（近い方の横へ）
+const liftIn = (G, S, tf) => { const R = Math.min(S[H.R], floorAt(G, S, tf + 75)); return R - Math.min(1, R * 0.2); }, smooth = (v) => (v >= 1 ? 1 : v * v * (3 - 2 * v));
+function liftTurn(S, e, L, need) {
+  const x = S[e + X], z = S[e + Z], r = hyp(x, z); if (r < 0.05) return 0;
+  const c = (L * L - r * r - need * need) / (2 * r * need); if (c >= 1) return 0; // どちらを向いても空きがある
+  const lim = c <= -1 ? 2048 : angOf(Math.sqrt(1 - c * c), c), df = angDiff((S[e + DIR] + 2048) & 4095, angOf(x, z)), ad = df < 0 ? -df : df; // lim=外の向きから、これだけ はなれていれば空きがある
+  return ad >= lim ? 0 : df < 0 ? ad - lim : lim - ad;
+}
 export const liftAng = (u, p7) => { const T = p7 ? 5320 : 1224, c = p7 ? 0.82 : 0.7; if (u < c) { const v = u / c; return Math.round(T * v * v * (3 - 2 * v)); } const v = (u - c) / (1 - c); return Math.round(T + ((p7 ? 6144 : 2048) - T) * v * v); };
 export const liftY = (d, w, p7) => (p7 && w > 1024 && w < 5120 ? d.sp.loop + (d.sp.high - d.sp.loop) * SIN[w & 4095] : d.sp.high * SIN[w & 4095]);
 export const organR = (d, p7, n) => Math.min(d.reach, d.sp.near + (p7 ? 4 : 0) + Math.max(0, Math.floor((n - d.f[0]) / d.sp.every)) * d.sp.far); // オルガンの音が届く距離
@@ -1955,8 +1966,9 @@ export function cpuInput(G, S, i, M, out, o) {
       // 押し出して場外にできるか
       const push = d.type === 'combo' ? d.sp.push3 * 0.6 : d.push, kn = push * (t < MAXP ? D[t * DS + 2] : 0.3);
       if (push > 0 && t < MAXP && !G.boss) {
-        const lf = d.type === 'lift', px = lf ? x - ux * (d.sp.far + kn * 0.6) : S[q + X] + ux * kn, pz = lf ? z - uz * (d.sp.far + kn * 0.6) : S[q + Z] + uz * kn, pr2 = hyp(px, pz); // 観覧車は、自分の後ろへ落とす
-        if (pr2 > S[H.R] - 0.1) { const wall = S[OF + fenceIdx(px, pz)] > 0; val += (wall ? 30 : 420) * L.push; } else val += push * 5;
+        const px = S[q + X] + ux * kn, pz = S[q + Z] + uz * kn, pr2 = hyp(px, pz);
+        if (pr2 > S[H.R] - 0.1 && d.type !== 'lift') { // 観覧車は、場外には落とせない
+          const wall = S[OF + fenceIdx(px, pz)] > 0; val += (wall ? 30 : 420) * L.push; } else val += push * 5;
       }
       // 自分が落ちないか
       const go = d.type === 'headbutt' ? (d.sp.lunge || 2.5) : d.type === 'dash' ? (d.sp.back ? 0 : d.sp.dist + (d.sp.rise ? 1.4 : 0)) : d.type === 'charge' ? Math.min(13.9, gap + 1.5) : d.type === 'roll' ? 5 : d.type === 'boost' ? -d.sp.dist - 0.8 : 0;
