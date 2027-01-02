@@ -5,9 +5,9 @@
 //  このファイルはブラウザの機能を使わない（Node.js でも読める）
 // ============================================================
 
-export const VERSION = '1.5.1';
+export const VERSION = '1.6.0';
 // 3Dのファイルの大きさと、中身のしるし。この端末にしまってある物がこれと同じなら、ネットから読まない（tests/glb.py が書く。手では直さない）
-export const FILES = { 'area1.glb': [544992, '89bca1adf72103aa'], 'area2.glb': [6856812, '5a34482c0ac768dc'], 'foes.glb': [1692495, '7ede5275954dad15'], 'parts.glb': [4452693, 'f6f3075b9bf987df'], 'plaza.glb': [1500177, '0694938827ba3c7a'] };
+export const FILES = { 'area1.glb': [544992, '89bca1adf72103aa'], 'area2.glb': [8250625, '1f154a8cfbf0d267'], 'foes.glb': [1916310, 'cf3cdd3b73d5f409'], 'parts.glb': [5018654, '8162b64e63641ba8'], 'plaza.glb': [1571572, 'c78dab3660532f82'] };
 export const TPS = 60; // 対戦の計算は1秒60回
 
 // ---------- 部位 ----------
@@ -66,6 +66,12 @@ export const TYPES = {
   hole: { name: '黒い玉', zone: 'body', move: 0.35, plus7: '吸いよせる広さが1.3倍になる' },
   laser: { name: '空の光', zone: 'head', move: 0.3, plus7: '光の柱が1.3倍ふとくなる' },
   panel: { name: 'ため撃ち', zone: 'body', move: 0.35, plus7: '光線が1.4倍ふとくなる' },
+  pump: { name: '放水', zone: 'body', move: 0.4, plus7: 'タンクの水が1.3倍長くもつ' },
+  surge: { name: '大波', zone: 'legs', move: 0.1, low: true, gauge: 100, plus7: '必要なゲージが30減る' },
+  trap: { name: 'つぼ', zone: 'legs', move: 0.35, plus7: 'つぼにはまる時間が1.3倍になる' },
+  anchor: { name: '錨', zone: 'arm', move: 0.25, lunge: 0.6, plus7: 'たぐりよせた時に、もう1回ダメージ' },
+  cord: { name: 'コード', zone: 'body', move: 0.6, plus7: 'コードが1.3倍長くのびる' },
+  cannon: { name: '大砲', zone: 'body', move: 0.3, plus7: 'いっせい射撃の玉が、9発にふえる' },
   passive: { name: '常時', zone: 'body', move: 1, plus7: '効果が1.3倍になる' },
   tackle: { name: '体当たり', zone: 'body', move: 0.3, lunge: 0.9 },
 };
@@ -83,7 +89,7 @@ export const AREAS = [
   { id: 6, key: 'wafuu', name: '和風', full: '和風の庭', open: true, boss: 'musha', color: '#e8574a', file: 'area2', v: 4 },
   { id: 7, key: 'yuuenchi', name: '遊園地', full: 'さびた遊園地', open: true, boss: 'merry', color: '#ff9ad5', file: 'area2', v: 5 },
   { id: 8, key: 'uchuu', name: '宇宙', full: '宇宙ゴミ基地', open: true, boss: 'sat', color: '#58d5ff', file: 'area2', v: 6 },
-  { id: 9, key: 'umi', name: '海', full: '沈んだ港', open: false, color: '#2fb6b0' },
+  { id: 9, key: 'umi', name: '海', full: '沈んだ港', open: true, boss: 'tako', color: '#2fb6b0', file: 'area2', v: 7 },
   { id: 10, key: 'tabemono', name: '食べ物', full: '食べ物工場', open: false, color: '#ffa94d' },
 ];
 export const AREA_HEN = 99; // 変なパーツ（ガチャだけ）
@@ -184,6 +190,16 @@ P(85, 'uc_laser', 'レーザー衛星', 8, K_ARM, 2, 135, 19, 'laser', [16, 4, 1
 P(86, 'uc_panel', '迷子の衛星のパネル', 8, K_BACK, 2, 155, 20, 'panel', [7, 90, 10], 126, 3.6, 9.5, 6, 3.2, { low: 0.4, gain: 25, fill: 3, boss: true }, '押している間、光をためる。前から来た弾も吸う。はなすと、太い光線');
 P(87, 'uc_meteor', '流れ星の胴体', 8, K_BODY, 3, 330, 36, 'passive', null, 0, 0, 0, 0, 0, { star: 5, starDmg: 62, starPush: 2.6, starR: 1.5, starT: 0.6 }, '攻撃を5回当てるごとに、空から流れ星が、相手に落ちる');
 
+// 海
+P(90, 'um_float', '浮き輪の胴体', 9, K_BODY, 0, 240, 22, 'passive', null, 0, 0, 0, 0, 0, { buoy: 0.5 }, '場外に落ちても、1回だけ ぷかっと浮いて もどれる。使うと しぼむ');
+P(91, 'um_pump', 'ポンプの腕', 9, K_ARM, 0, 120, 13, 'pump', [8, 100, 10], 9.5, 1.8, 5.6, 14, 1.8, { every: 8, v: 5.4, slow: 14 }, '押している間、水で相手を押しもどす。タンクの水は、休むとたまる');
+P(92, 'um_helmet', '潜水かぶとの頭', 9, K_HEAD, 0, 145, 17, 'surge', [20, 4, 22], 100, 0, 8.5, 0, 0, { spd: 8.5, wide: 1.5 }, '必殺。前へ大波が走って、相手を押し流す。ジャンプでよけられる');
+P(93, 'um_screw', 'スクリューの足', 9, K_LEGS, 1, 140, 15, 'dash', [8, 20, 9], 42, 2.2, 1.2, 180, 1.9, { dist: 4.8, jump: 1.0, move: 1.02, swim: 1, up: 5 }, '床にもぐって泳ぐ。その間は当たらない。出る時の水しぶきではね上げる');
+P(94, 'um_tsubo', 'たこつぼの背中', 9, K_BACK, 1, 140, 17, 'trap', [12, 0, 11], 22, 0, 0.9, 180, 6.2, { arm: 0.55, life: 10, hold: 1.02, roll: 1.5 }, 'つぼを置く。ふんだ相手がはまる。つぼごとなぐると、遠くへころがる');
+P(95, 'um_anchor', '錨のハンマー', 9, K_ARM, 2, 170, 28, 'anchor', [18, 6, 18], 90, 3.4, 1.9, 65, 1.6, { chain: 1.1, yank: 15, len: 2.7, stun: 20 }, '当たると、くさりでつながる。飛ばした相手が、手元へもどってくる');
+P(96, 'um_cord', 'タコ足配線のコード', 9, K_BACK, 2, 150, 18, 'cord', [12, 4, 8], 15, 0, 3.2, 180, 7, { time: 3.2, every: 22, zap: 14, suck: 5, boss: true }, '近い相手につながって、しびれさせ、必殺ゲージを吸う。はなれるとぬける');
+P(97, 'um_cannon', '沈没船の大砲', 9, K_ARM, 3, 170, 28, 'cannon', [15, 4, 17], 62, 3, 11, 0, 2.2, { spd: 11, size: 0.42, gap: 1.25, n: 5, n7: 9 }, '床をはねる鉄の玉。3発目は、まぼろしの船が横一列にいっせいに撃つ');
+
 // 変なパーツ（ガチャだけで手に入る）
 P(110, 'hn_pickle', '漬物石の胴体', AREA_HEN, K_BODY, 0, 220, 75, 'passive', null, 0, 0, 0, 0, 0, { hpMul: 1.5 }, '本体HP1.5倍。重くておそい');
 P(111, 'hn_shoes', 'あべこべ靴', AREA_HEN, K_LEGS, 0, 130, 10, 'dash', [8, 13, 8], 30, 2, 0.25, 60, 1.0, { dist: 3.7, jump: 1.0, move: 1.3, mirror: true }, '左右の操作が逆。とても速い');
@@ -203,14 +219,16 @@ P(121, 'hn_megaphone', '天の声の拡声器', AREA_HEN, K_HEAD, 3, 150, 15, 'r
 
 export const CARDBOARD = [1, 2, 3, 3, 4, 5]; // 部位ごとの段ボールの番号
 export const TACKLE = { id: 0, key: 'tackle', name: '体当たり', type: 'tackle', f: [10, 6, 16], dmg: 20, push: 1, reach: 0.5, ang: 60, cd: 0.6, sp: {}, rar: 0, area: 0, kind: -1 };
-export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 76種
+export const PART_LIST = PARTS.filter((p) => p && p.area > 0); // 84種
 export const partByKey = (k) => PARTS.find((p) => p && p.key === k);
 
 // ---------- 敵 ----------
-// how=動き方（新しいエリアの敵も、この11から選べば数字だけで作れる）
+// how=動き方（新しいエリアの敵も、この14から選べば数字だけで作れる）
 //   bite=くねって近づき飛びつく  shoot=離れて撃つ  suck=吸い寄せて体当たり  rush=まっすぐ突進
 //   bomb=転がってきて爆発  drop=空から落とす  lob=投げた物が床に残る  drum=たたいて、広がる輪を出す（ジャンプでよける）
 //   toss=山なりに、いくつもばらまく  dive=とび上がって、印の所へ落ちてくる（ring があれば、着地で輪が広がる）  beam=赤い線でねらって、まっすぐの光線
+//   yado=からを投げて、はだかで拾いに走る（shell=からの中の、効く割合 bare=はだかの時）  zap=頭の上まで飛んできて、真下に電気
+//   under=床の下を泳いで（ほとんど効かない）、足もとからとび出す。その後は、床にはさまって休む
 //   どの動き方にも足せる物：guard=[度] 休んでいる時のほかは、前からの攻撃をはじく（後ろへ回る） tr=近づく時の向きの変わる速さ hot=床に残った物が熱い（1回のダメージ） bounce=突進が、壁で何回はね返るか
 // hp=体力 atk=攻撃 push=押す力 r=半径 w=重さ spd=近づく速さ st=[構え,攻撃,休み](コマ) at=攻撃を始める体のすき間(m)
 // keep=[これより近いと下がる,これより遠いと近づく] zone=当たる部位 neji=[最小,最大] fx=撃つ物の3Dモデル
@@ -242,6 +260,9 @@ F(32, 'fo_corn', 'ポップコーン屋台', 7, 'toss', { hp: 350, atk: 27, push
 F(33, 'fo_kan', '空きカンロケット', 8, 'dive', { hp: 420, atk: 58, push: 3, r: 0.5, w: 110, spd: 3.1, st: [30, 60, 80], at: 7.5, keep: [3.5, 6.5], fall: [58, 1.35], high: 7.5, zone: 'head', neji: [16, 20] }); // 落ちた後は、床にささって休む
 F(34, 'fo_bouenkyo', 'ねらいうち望遠鏡', 8, 'beam', { hp: 400, atk: 56, push: 2.4, r: 0.55, w: 130, spd: 2.5, st: [52, 8, 60], at: 9, keep: [5, 8.5], reach: 10.5, zone: 'body', neji: [16, 20] }); // 赤い線は、構えの3分の2から動かない
 F(35, 'fo_uchufuku', 'からっぽの宇宙服', 8, 'dive', { hp: 450, atk: 44, push: 2.4, r: 0.6, w: 90, spd: 2.9, st: [24, 48, 56], at: 6, keep: [2.5, 5.5], fall: [46, 1.2], high: 2.5, ring: [30, 28, 2.2], zone: 'legs', neji: [17, 21] });
+F(36, 'fo_yado', 'カンづめヤドカリ', 9, 'yado', { hp: 450, atk: 45, push: 2.4, r: 0.58, w: 130, spd: 2.7, st: [32, 14, 40], at: 8, keep: [4, 7], shot: [11, 8.5, 0.5], shell: 0.5, bare: 1.6, zone: 'body', neji: [18, 22], fx: 'fx_kanzume' }); // 投げた後は、からを拾うまで、はだか
+F(37, 'fo_kurage', 'ビニールがさクラゲ', 9, 'zap', { hp: 400, atk: 45, push: 2, r: 0.55, w: 45, spd: 3.3, fly: 2.0, st: [46, 14, 74], at: 0.6, fall: [46, 1.55], zone: 'head', neji: [17, 21] }); // 光ったら、真下からにげる
+F(38, 'fo_same', 'のこぎりザメ', 9, 'under', { hp: 500, atk: 53, push: 3, r: 0.6, w: 150, spd: 4.2, st: [48, 34, 104], at: 4.5, fall: [28, 1.35], high: 2.0, zone: 'legs', neji: [18, 23] }); // 背びれだけ見える。とび出した後、床にはさまっている間が ねらい目
 export const foesOf = (a) => FOES.filter((q) => q && q.area === a);
 
 // ---------- ボス ----------
@@ -283,6 +304,13 @@ BOSS[18] = { id: 18, ai: 'sat', down: 1.8, body: 0.42, key: 'bo_sat', name: '迷
   wave: { up: 34, gap: 26, n: 3, rec: 42, life: 72, dmg: 28, push: 2, jam: 70 }, // アンテナの電波の輪。当たると、少しの間、技が使えない
   bolt: { up: 30, gap: 7, n: 9, rec: 40, fall: 46, r: 0.95, dmg: 34, push: 1.4 },
   dive: { up: 44, air: 46, high: 5, r: 2.4, dmg: 66, push: 5, open: 150, life: 58, dmg2: 28 } }; // 燃えながら突っこむ（後半だけ）。その後、open コマ止まる
+BOSS[19] = { id: 19, ai: 'tako', down: 2.8, grow: 1.25, body: 0.42, key: 'bo_tako', name: 'タコ足配線', area: 9, fx: 'fx_hibana', hp: 4200, r: 1.5, spd: 1.3, turn: 26, wait: [28, 54], parts: [470, 470, 430, 0], pn: ['右の太い足', '左の太い足', 'スイッチ', ''], prize: 116,
+  // grow=1人ふえるごとに、体力が何倍ふえるか（書かなければ BOSS_HP）
+  plug: { n: 8, R: 9, hp: 34, sag: 63, back: 255, far: 0.35, stop: 300, mend: 76 }, // コンセント：n=コードの数 R=まん中からの長さ hp=1本ぬくのに要る強さ sag=1本ぬくたびに、電気が逆流して へる体力 back=ぬいてから、またささるまで（8コマに1つ。255まで） far=8本ささっている時に、本体に効く割合 stop=全部ぬけて止まるコマ mend=さし直すコマ
+  whip: { up: 58, lock: 38, gap: 17, n: 3, rec: 42, l: 4.6, w: 0.7, dmg: 36, push: 3.4 }, // 足のムチ：床に帯が出て、まっすぐ たたきつける。ささっているコードが半分になると、1本へる
+  spark: { up: 36, gap: 8, rec: 46, v: 8.5, life: 110, r: 0.42, dmg: 20, push: 1.6 }, // ささっているコンセントの数だけ、電気の玉が、ねらった相手へ飛ぶ
+  spin: { up: 40, on: 62, every: 21, rec: 44, reach: 2.4, dmg: 30, push: 4 }, wave: { up: 34, gap: 28, n: 2, rec: 42, life: 78, dmg: 22, push: 2.2 },
+  pool: { up: 34, gap: 9, n: 6, rec: 42, fall: 58, r: 1.5, dmg: 30, push: 1.4, time: 210, hot: 5 } }; // 後半だけ：床に水たまりができて、電気が流れる。time=残るコマ hot=ふんでいる間のダメージ
 BOSS[11].hint = '「吸いこみ」にたえると、扉が開いて弱点が出る！';
 BOSS[12].hint = '鉄球を柱にぶつけさせると、親方がのびる！';
 BOSS[13].hint = '3回つづけて走ったあとは、つかれている。落とした部品は拾って使える！';
@@ -291,6 +319,7 @@ BOSS[15].hint = '光った鍵盤から音波が出る！ ひき終わると、�
 BOSS[16].hint = '前は畳でふせがれる！ 横や後ろへ回るか、畳を4枚ともこわそう！';
 BOSS[17].hint = '木馬を4頭ともこわすと、回転が止まる！ 台に乗りこんで、まん中の柱をたたこう！';
 BOSS[18].hint = '高くて とどかない！ 落ちてきた宇宙ゴミをなぐって、衛星にぶつけよう！';
+BOSS[19].hint = 'コンセントから、コードを8本ともぬこう！ 電気が止まって、5秒のびる！';
 export const bossOf = (a) => BOSS.find((q) => q && q.area === a);
 // 設計図（ボスをはじめて倒すと1枚もらえる。10枚で「天下一のロボ」の絵が完成する）
 // name=ロボのどこ  d=線の絵（たて520 よこ400）  say=書いてある言葉  note=読んだ時の気持ち
@@ -304,7 +333,7 @@ export const PLAN = [
   { name: '背中', d: 'M150 184V60h-46v72h46 M250 184V60h46v72h-46', say: '背中は、からくり武者の畳。\nころんでも、いたくないように。', note: 'うらに、きれいな大人の字で書いてある。\n「つかれたら、ここで ひと休み」\n……いっしょに書いていたのは、大人の人だ。' },
   { name: 'かた', d: 'M112 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M134 174v44 M112 196h44 M244 196a22 22 0 1 0 44 0a22 22 0 1 0-44 0 M266 174v44 M244 196h44', say: 'かたは、メリーゴーランド。\nいつでも、かたぐるまが できるように。', note: 'うらに、くしゃくしゃの きっぷが はってある。\n「おとな 1まい・こども 1まい」\n……ふたりで、ここへ来たんだ。' },
   { name: 'コア', d: 'M200 262l8 18 20 2-15 13 5 20-18-11-18 11 5-20-15-13 20-2z', say: 'コアは、星から おちてきた やつ。\nどんなに とおくても、帰ってこられるように。', note: 'この形……きみの むねのコアと、おなじだ！\nうらに、小さな字で書いてある。\n「とおくに いっても、みつけてね」' },
-  { name: 'くつ', d: 'M146 450h46v30h-60c0-17 4-23 14-30z M208 450h46c10 7 14 13 14 30h-60z', say: '', note: '' },
+  { name: 'くつ', d: 'M146 450h46v30h-60c0-17 4-23 14-30z M208 450h46c10 7 14 13 14 30h-60z', say: 'くつは、長ぐつ。\n水たまりも、海も、あるいて行けるように。', note: 'うらに、潮でにじんだ字で書いてある。\n「むかえに いくね」\n……8枚目の「みつけてね」の、へんじだ。' },
   { name: 'かぶと', d: 'M150 94h100c0-44-24-56-50-56s-50 12-50 56z M186 38h28 M200 38V22', say: '', note: '' },
 ];
 export const BOSS_FLOOR = { r: 14, spawn: 9, steps: [] }, BOSS_HP = 0.7, BOSS_PART = 0.5;
@@ -343,6 +372,7 @@ export const B = {
   pick: 15, // 相棒戦の拾う時間(秒)
   slowMul: 0.7, // 粉や冷気でおそくなる倍率
   back: 120, // 後ろ何度から当てたら背中か
+  twist: [0.11, 0.5, 0.9, 60, 20], // 扇風機+7のたつまき：ダメージ（もとの技に対する割合）、押す長さ(m)、大きさ(m)、残るコマ、何コマごとに当たるか
 };
 
 // 人数ごとの床。[秒, 残る半径]
@@ -363,6 +393,7 @@ export const STAGES = [
   { id: 5, key: 'wafuu', name: '風鈴の庭', cut: 3, note: '時々、横風がふく', wind: 2.4, windT: 480, warn: 84, on: 108 }, // wind=風の速さ 秒速(m) windT=何コマごとに吹くか warn=風鈴が鳴ってから吹くまで on=吹いているコマ
   { id: 6, key: 'yuuenchi', name: 'コースター横丁', cut: 5, note: '時々、コースターが通る', coast: 3.2, coastT: 600, warn: 108 }, // coast=はね飛ばす長さ(m) coastT=何コマごとに通るか warn=ベルが鳴ってから来るまで
   { id: 7, key: 'uchuu', name: '無重力デッキ', cut: 3, note: '時々、重力がへる', grav: 0.45, gravT: 780, warn: 90, on: 270, far: 1.35 }, // grav=へった時の重力の割合 gravT=何コマごとか warn=お知らせから on=へっているコマ far=飛ばされる長さの倍率
+  { id: 8, key: 'umi', name: '沈没船の甲板', cut: 4, note: '時々、うず潮に回される', uzu: 3.4, pull: 1.5, uzuT: 720, warn: 90, on: 210 }, // uzu=回される速さ 秒速(m) pull=まん中へ引きよせる速さ uzuT=何コマごとか warn=お知らせから on=回っているコマ
 ];
 export const stageTag = (s) => `<span class="nb">${s.name.slice(0, s.cut)}<wbr>${s.name.slice(s.cut)}</span>`;
 
@@ -404,7 +435,7 @@ export const RATE_TEXT = { ap: ['80%', '16%', '3.5%', '0.5%'], ga: ['60%', '35%'
 // ---- 確率の表の版 ----
 // エリアを足して公開しても、データベースの中の表は、管理者が［入れ直す］を押すまで前のまま。その間は useTable で前の表に合わせて、前の候補だけで計算する
 //（表と合わない結果を書くと、守りのルールに断られて、ガチャや鑑定が止まってしまう）。足したエリアの門は、表が新しくなったら開く
-export const TABLE_V = 6; // エリアやパーツを足して公開するたびに1ふやす。前の公開は5
+export const TABLE_V = 7; // エリアやパーツを足して公開するたびに1ふやす。前の公開は6
 let table = TABLE_V;
 export const openAreas = (v = table) => AREAS.filter((a) => a && a.open && (a.v || 1) <= v).map((a) => a.id); // 開いているエリアの番号
 const areaParts = (a, r, v) => PART_LIST.filter((p) => p.area === a && p.rar === r && !p.sp.boss && (p.sp.tv || 1) <= v).map((p) => p.id);
